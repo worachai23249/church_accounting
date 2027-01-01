@@ -8,4 +8,15 @@ export default defineConfig({
     tailwindcss(),
   ],
   base: '/', // Cloudflare Pages ใช้ absolute path
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-recharts': ['recharts'],
+          'vendor-supabase': ['@supabase/supabase-js'],
+          'vendor-ui': ['lucide-react', 'papaparse'],
+        },
+      },
+    },
+  },
 })

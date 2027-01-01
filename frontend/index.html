@@ -5,24 +5,29 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png?v=7" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="manifest" href="/manifest.json" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Serif+Thai:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
     <title>HWP Accounting</title>
-    <meta name="theme-color" content="#060A13" id="theme-color-meta">
-    <link rel="apple-touch-icon" href="/logo.png?v=7">
+    <meta name="theme-color" content="#131210" id="theme-color-meta" />
+    <link rel="apple-touch-icon" href="/logo.png?v=7" />
     <script>
-      (function() {
+      (function () {
         try {
           var saved = localStorage.getItem('theme');
           var isDark = saved ? saved === 'dark' : true;
+          var meta = document.getElementById('theme-color-meta');
           if (isDark) {
             document.documentElement.classList.add('dark');
-            var meta = document.getElementById('theme-color-meta');
-            if (meta) meta.setAttribute('content', '#060A13');
+            if (meta) meta.setAttribute('content', '#131210');
           } else {
             document.documentElement.classList.remove('dark');
-            var meta = document.getElementById('theme-color-meta');
-            if (meta) meta.setAttribute('content', '#F8FAFC');
+            if (meta) meta.setAttribute('content', '#F7F4EC');
           }
-        } catch(e) {}
+        } catch (e) {}
       })();
     </script>
   </head>
@@ -31,7 +36,7 @@
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
     <script>
       window.OneSignalDeferred = window.OneSignalDeferred || [];
-      OneSignalDeferred.push(async function(OneSignal) {
+      OneSignalDeferred.push(async function (OneSignal) {
         await OneSignal.init({
           appId: "39818e43-6833-4b71-8add-d96a5df08fb8",
         });

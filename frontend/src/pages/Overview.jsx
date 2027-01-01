@@ -1,7 +1,9 @@
-import { TrendingUp, TrendingDown, Wallet, Receipt, Image as ImageIcon, Activity, X, PieChart as PieChartIcon } from 'lucide-react';
+import { useState } from 'react';
+import { Image as ImageIcon, X, PieChart as PieChartIcon, ChevronRight, ArrowDownLeft, ArrowUpRight, Calendar, Search, ScrollText } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import { isCashTransaction, isInKindTransaction, cleanTransactionNote } from '../services/notificationService';
+import { isCashTransaction, isInKindTransaction, isBankDeposited, cleanTransactionNote } from '../services/notificationService';
 import AllTimeBalanceCard from '../components/AllTimeBalanceCard';
+import { OrnateFrame, GlassTubeBarShape, GoldWing, GoldenGrowthArrowIcon, GoldenScaleIcon, GoldenCleanScrollIcon } from '../components/CathedralDecor';
 
 export default function Overview({
   transactions,
@@ -16,6 +18,7 @@ export default function Overview({
   selectedIncomeCategory,
   setSelectedIncomeCategory,
 }) {
+  const [quickSearch, setQuickSearch] = useState('');
   const MONTHS_TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
   const round2 = (n) => {
@@ -27,17 +30,24 @@ export default function Overview({
   const currentMonthNum = currentDate.getMonth() + 1;
   const currentYearNum = currentDate.getFullYear();
 
-  const currentMonthTransactions = transactions.filter(t => {
+  const currentMonthTransactions = transactions.filter((t) => {
     const [y, m] = t.transaction_date.split('-');
-    return parseInt(m) === currentMonthNum && parseInt(y) === currentYearNum;
+    return parseInt(m, 10) === currentMonthNum && parseInt(y, 10) === currentYearNum;
   });
 
-  const totalIncome = round2(currentMonthTransactions.filter(t => t.type === 'INCOME' && isCashTransaction(t)).reduce((sum, t) => sum + parseFloat(t.amount || 0), 0));
-  const totalExpense = round2(currentMonthTransactions.filter(t => t.type === 'EXPENSE').reduce((sum, t) => sum + parseFloat(t.amount || 0), 0));
+  const totalIncome = round2(
+    currentMonthTransactions
+      .filter((t) => t.type === 'INCOME' && isCashTransaction(t))
+      .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0)
+  );
+  const totalExpense = round2(
+    currentMonthTransactions
+      .filter((t) => t.type === 'EXPENSE')
+      .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0)
+  );
   const balance = round2(totalIncome - totalExpense);
   const transactionCount = currentMonthTransactions.length;
 
-  // คำนวณย้อนหลัง 12 เดือนล่าสุดจริง (ข้ามปีอัตโนมัติ)
   const monthlyData = (() => {
     const md = {};
     const order = [];
@@ -51,157 +61,248 @@ export default function Overview({
       md[key] = { name: label, shortName: MONTHS_TH[m - 1], income: 0, expense: 0 };
       order.push(key);
     }
-    transactions.forEach(t => {
+    transactions.forEach((t) => {
       const ym = String(t.transaction_date || '').slice(0, 7);
       if (!md[ym]) return;
       const amt = parseFloat(t.amount) || 0;
       if (t.type === 'INCOME' && isCashTransaction(t)) md[ym].income = round2(md[ym].income + amt);
       if (t.type === 'EXPENSE') md[ym].expense = round2(md[ym].expense + amt);
     });
-    return order.map(k => md[k]);
+    return order.map((k) => md[k]);
   })();
 
   const categoryData = (() => {
     const ed = {};
-    currentMonthTransactions.forEach(t => {
+    currentMonthTransactions.forEach((t) => {
       if (t.type === 'EXPENSE') {
         const desc = t.description || 'อื่นๆ';
-        ed[desc] = (ed[desc] || 0) + parseFloat(t.amount);
+        ed[desc] = round2((ed[desc] || 0) + parseFloat(t.amount || 0));
       }
     });
-    return Object.keys(ed).map(key => {
-      const cat = categories.find(c => c.name === key);
-      return { name: key, value: ed[key], color: cat ? cat.color : '#94A3B8' };
-    }).sort((a, b) => b.value - a.value);
+    return Object.keys(ed)
+      .map((key) => {
+        const cat = categories.find((c) => c.name === key);
+        return { name: key, value: ed[key], color: cat ? cat.color : '#8B5CF6' };
+      })
+      .sort((a, b) => b.value - a.value);
   })();
 
   const incomeCategoryData = (() => {
     const id = {};
-    currentMonthTransactions.forEach(t => {
+    currentMonthTransactions.forEach((t) => {
       if (t.type === 'INCOME' && isCashTransaction(t)) {
         const desc = t.description || 'อื่นๆ';
-        id[desc] = (id[desc] || 0) + parseFloat(t.amount);
+        id[desc] = round2((id[desc] || 0) + parseFloat(t.amount || 0));
       }
     });
-    return Object.keys(id).map(key => {
-      const cat = categories.find(c => c.name === key);
-      return { name: key, value: id[key], color: cat ? cat.color : '#34D399' };
-    }).sort((a, b) => b.value - a.value);
+    return Object.keys(id)
+      .map((key) => {
+        const cat = categories.find((c) => c.name === key);
+        return { name: key, value: id[key], color: cat ? cat.color : '#10B981' };
+      })
+      .sort((a, b) => b.value - a.value);
   })();
 
+  const incomeBarShape = (props) => <GlassTubeBarShape {...props} tone="emerald" />;
+  const expenseBarShape = (props) => <GlassTubeBarShape {...props} tone="ruby" />;
+
+  const recentFiltered = (() => {
+    const q = quickSearch.trim().toLowerCase();
+    if (!q) return transactions.slice(0, 6);
+    return transactions
+      .filter((t) => {
+        const desc = (t.description || '').toLowerCase();
+        const note = cleanTransactionNote(t.note).toLowerCase();
+        const dateStr = (t.transaction_date || '').toLowerCase();
+        const amountStr = String(t.amount || '');
+        return desc.includes(q) || note.includes(q) || dateStr.includes(q) || amountStr.includes(q);
+      })
+      .slice(0, 12);
+  })();
+
+  const incomeCount = currentMonthTransactions.filter((t) => t.type === 'INCOME' && isCashTransaction(t)).length;
+  const expenseCount = currentMonthTransactions.filter((t) => t.type === 'EXPENSE').length;
+
   return (
-    <div className="max-w-7xl mx-auto pb-20 mt-4 xl:mt-0">
-      {/* Header */}
-      <div className="mb-8 relative animate-fade-in-up">
-        <div className="absolute -left-6 -top-6 w-24 h-24 bg-blue-500/20 rounded-full blur-2xl animate-pulse-glow"></div>
-        <div className="absolute top-0 right-10 w-32 h-32 bg-purple-500/10 rounded-full blur-3xl animate-float"></div>
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-          <div>
-            <h1 className="text-3xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600 dark:from-blue-400 dark:to-purple-400 mb-2 pb-1 tracking-tighter drop-shadow-sm">System Overview</h1>
-            <p className="text-slate-500 dark:text-[#94A3B8] text-xs font-bold tracking-[0.2em] uppercase flex items-center gap-2">
-              <Activity size={14} className="text-blue-500" />
-              สรุปการเงินเดือนปัจจุบัน <span className="text-blue-600 dark:text-blue-400">({MONTHS_TH[currentMonthNum - 1]} {currentYearNum + 543})</span>
-            </p>
-          </div>
-          <div className="glass-panel px-4 py-2 rounded-full inline-flex items-center gap-2 self-start sm:self-auto">
-            <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
-            <span className="text-xs font-black tracking-widest uppercase text-slate-600 dark:text-slate-300">Live Status</span>
-          </div>
-        </div>
-      </div>
-
-      {/* All-Time Cumulative Balance Card */}
-      <AllTimeBalanceCard transactions={transactions} fmt={fmt} yearFormat="BE" />
-
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
-        <div className="glass-panel glass-panel-hover p-4 md:p-6 rounded-[20px] md:rounded-[24px] flex justify-between items-start group relative overflow-hidden animate-fade-in-up">
-          <div className="absolute -right-10 -top-10 w-40 h-40 bg-emerald-500/10 rounded-full blur-3xl group-hover:bg-emerald-500/15 transition-colors duration-500 ease-out"></div>
-          <div className="relative z-10">
-            <div className="flex items-center gap-1.5 mb-2">
-              <div className="w-1.5 h-1.5 rounded-full bg-emerald-500"></div>
-              <div className="text-slate-500 dark:text-[#94A3B8] text-[10px] md:text-xs font-black uppercase tracking-widest md:tracking-[0.2em]">รายรับ (Income)</div>
-            </div>
-            <div className="text-2xl md:text-3xl lg:text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-emerald-500 to-emerald-700 dark:from-emerald-400 dark:to-emerald-500">฿{fmt(totalIncome)}</div>
-          </div>
-          <div className="relative z-10 w-10 h-10 md:w-14 md:h-14 rounded-xl md:rounded-2xl bg-gradient-to-br from-emerald-400/20 to-emerald-600/5 border border-emerald-500/20 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
-            <TrendingUp size={18} className="md:w-6 md:h-6 text-emerald-500 drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+    <div className="max-w-7xl mx-auto pb-8 animate-fade-in">
+      {/* Refined Luxury Sanctuary Header */}
+      <header className="mb-4 md:mb-5 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div>
+          <p className="eyebrow mb-1">Overview · คลังบัญชีพระวิหารหลวง</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="font-sans text-3xl sm:text-4xl font-bold tracking-tight text-gold leading-tight">
+              ภาพรวมการเงิน
+            </h1>
+            <span className="hidden sm:inline-flex imperial-ribbon-pill px-3.5 py-1 rounded-full text-xs font-semibold text-[#6b480e] dark:text-[#F6DE9B] whitespace-nowrap">
+              สรุปประจำเดือน {MONTHS_TH[currentMonthNum - 1]} {currentYearNum + 543}
+            </span>
           </div>
         </div>
 
-        <div className="glass-panel glass-panel-hover p-4 md:p-6 rounded-[20px] md:rounded-[24px] flex justify-between items-start group relative overflow-hidden animate-fade-in-up">
-          <div className="absolute -right-10 -top-10 w-40 h-40 bg-rose-500/10 rounded-full blur-3xl group-hover:bg-rose-500/15 transition-colors duration-500 ease-out"></div>
-          <div className="relative z-10">
-            <div className="flex items-center gap-1.5 mb-2">
-              <div className="w-1.5 h-1.5 rounded-full bg-rose-500"></div>
-              <div className="text-slate-500 dark:text-[#94A3B8] text-[10px] md:text-xs font-black uppercase tracking-widest md:tracking-[0.2em]">รายจ่าย (Expense)</div>
-            </div>
-            <div className="text-2xl md:text-3xl lg:text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-rose-500 to-rose-700 dark:from-rose-400 dark:to-rose-500">฿{fmt(totalExpense)}</div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Sleek Quick Search */}
+          <div className="relative flex-1 sm:flex-none sm:w-52">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#b08d47] dark:text-[#d8b15e] pointer-events-none" />
+            <input
+              type="text"
+              value={quickSearch}
+              onChange={(e) => setQuickSearch(e.target.value)}
+              placeholder="ค้นหารายการล่าสุด..."
+              className="field-input pl-9 pr-7 py-2 text-xs"
+            />
+            {quickSearch && (
+              <button
+                type="button"
+                onClick={() => setQuickSearch('')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-[#b08d47] hover:text-[#f2d68d] cursor-pointer"
+                aria-label="ล้างคำค้นหา"
+              >
+                <X size={12} />
+              </button>
+            )}
           </div>
-          <div className="relative z-10 w-10 h-10 md:w-14 md:h-14 rounded-xl md:rounded-2xl bg-gradient-to-br from-rose-400/20 to-rose-600/5 border border-rose-500/20 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
-            <TrendingDown size={18} className="md:w-6 md:h-6 text-rose-500 drop-shadow-[0_0_8px_rgba(244,63,94,0.5)]" />
+
+          <div className="surface-card px-3 py-2 rounded-xl inline-flex items-center gap-2 text-xs font-medium text-[#5c4824] dark:text-[#f2deab] whitespace-nowrap">
+            <Calendar size={14} className="text-[#b08d47] dark:text-[#e5c16c]" />
+            <span>{MONTHS_TH[currentMonthNum - 1]} {currentYearNum + 543}</span>
+          </div>
+
+          {/* Compact winged emerald-gold CTA matching mockup */}
+          <div className="inline-flex items-center">
+            <GoldWing width={16} height={24} className="-mr-1.5 hidden sm:block" />
+            <button
+              type="button"
+              onClick={() => setActiveMenu('reports')}
+              className="btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5 whitespace-nowrap relative z-10"
+            >
+              <span>ดูรายงานรายปี</span>
+              <ChevronRight size={14} />
+            </button>
+            <GoldWing width={16} height={24} flip className="-ml-1.5 hidden sm:block" />
           </div>
         </div>
+      </header>
 
-        <div className="glass-panel glass-panel-hover p-4 md:p-6 rounded-[20px] md:rounded-[24px] flex justify-between items-start group relative overflow-hidden animate-fade-in-up">
-          <div className="absolute -right-10 -top-10 w-40 h-40 bg-violet-500/10 rounded-full blur-3xl group-hover:bg-violet-500/15 transition-colors duration-500 ease-out"></div>
-          <div className="relative z-10">
-            <div className="flex items-center gap-1.5 mb-2">
-              <div className={`w-1.5 h-1.5 rounded-full ${balance >= 0 ? 'bg-violet-500' : 'bg-rose-500'}`}></div>
-              <div className="text-slate-500 dark:text-[#94A3B8] text-[10px] md:text-xs font-black uppercase tracking-widest md:tracking-[0.2em]">คงเหลือ (Balance)</div>
-            </div>
-            <div className={`text-2xl md:text-3xl lg:text-4xl font-black tracking-tight ${balance >= 0 ? 'text-transparent bg-clip-text bg-gradient-to-r from-violet-500 to-fuchsia-500' : 'text-rose-500'}`}>฿{fmt(balance)}</div>
-          </div>
-          <div className="relative z-10 w-10 h-10 md:w-14 md:h-14 rounded-xl md:rounded-2xl bg-gradient-to-br from-violet-400/20 to-violet-600/5 border border-violet-500/20 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
-            <Wallet size={18} className="md:w-6 md:h-6 text-violet-500 dark:text-[#A78BFA] drop-shadow-[0_0_8px_rgba(139,92,246,0.5)]" />
-          </div>
-        </div>
+      {/* Hero Sanctuary All-Time Balance Card */}
+      <AllTimeBalanceCard
+        transactions={transactions}
+        fmt={fmt}
+        yearFormat="BE"
+        badgeLabel={`สรุปประจำเดือน ${MONTHS_TH[currentMonthNum - 1]} ${currentYearNum + 543}`}
+      />
 
-        <div className="glass-panel glass-panel-hover p-4 md:p-6 rounded-[20px] md:rounded-[24px] flex justify-between items-start group relative overflow-hidden animate-fade-in-up">
-          <div className="absolute -right-10 -top-10 w-40 h-40 bg-blue-500/10 rounded-full blur-3xl group-hover:bg-blue-500/15 transition-colors duration-500 ease-out"></div>
-          <div className="relative z-10">
-            <div className="flex items-center gap-1.5 mb-2">
-              <div className="w-1.5 h-1.5 rounded-full bg-blue-500"></div>
-              <div className="text-slate-500 dark:text-[#94A3B8] text-[10px] md:text-xs font-black uppercase tracking-widest md:tracking-[0.2em]">รายการทั้งหมด</div>
+      {/* 4 Clean Luxury KPI Cards (matte pearl / obsidian + crisp 1px gold frame) */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4 mb-5 md:mb-6">
+        <OrnateFrame className="kpi-emerald p-5 flex items-center justify-between gap-2">
+          <div className="relative z-10 min-w-0">
+            <span className="text-xs font-medium text-[#5c513d] dark:text-[#D8D0BE] block mb-1.5">
+              รายรับเดือนนี้
+            </span>
+            <div className="text-2xl sm:text-3xl font-bold tracking-tight tabular-nums text-emerald-600 dark:text-[#34D399] truncate">
+              ฿{fmt(totalIncome)}
             </div>
-            <div className="flex items-baseline gap-1">
-              <div className="text-2xl md:text-3xl lg:text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-blue-500 to-cyan-500 dark:from-blue-400 dark:to-cyan-400">{transactionCount}</div>
-              <div className="text-xs text-slate-500 font-bold uppercase tracking-wider">Txns</div>
-            </div>
+            <span className="text-[11px] text-[#6D624C] dark:text-[#9D9584] mt-1 block">
+              {incomeCount} รายการ
+            </span>
           </div>
-          <div className="relative z-10 w-10 h-10 md:w-14 md:h-14 rounded-xl md:rounded-2xl bg-gradient-to-br from-blue-400/20 to-blue-600/5 border border-blue-500/20 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
-            <Receipt size={18} className="md:w-6 md:h-6 text-blue-500 dark:text-[#60A5FA] drop-shadow-[0_0_8px_rgba(59,130,246,0.5)]" />
-          </div>
-        </div>
-      </div>
+          <GoldenGrowthArrowIcon size={56} className="relative z-10" />
+        </OrnateFrame>
 
-      {/* Charts Section */}
-      <div className="flex flex-col gap-6 md:gap-8 mb-8 md:mb-10">
-        {/* Bar Chart */}
-        <div className="glass-panel p-5 md:p-8 rounded-[24px] md:rounded-[32px] h-[340px] md:h-[450px] flex flex-col relative animate-fade-in-up w-full">
-          <div className="flex items-center justify-between mb-5 relative z-10">
+        <OrnateFrame className="kpi-ruby p-5 flex items-center justify-between gap-2">
+          <div className="relative z-10 min-w-0">
+            <span className="text-xs font-medium text-[#5c513d] dark:text-[#D8D0BE] block mb-1.5">
+              รายจ่ายเดือนนี้
+            </span>
+            <div className="text-2xl sm:text-3xl font-bold tracking-tight tabular-nums text-[#1D1B16] dark:text-white truncate">
+              ฿{fmt(totalExpense)}
+            </div>
+          </div>
+          <span className="imperial-ribbon-pill relative z-10 px-3 py-1 rounded-full text-[11px] font-semibold text-[#6b480e] dark:text-[#F6DE9B] whitespace-nowrap shrink-0 tabular-nums">
+            {expenseCount} รายการ
+          </span>
+        </OrnateFrame>
+
+        <OrnateFrame className="kpi-bronze p-5 flex items-center justify-between gap-2">
+          <div className="relative z-10 min-w-0">
+            <span className="text-xs font-medium text-[#5c513d] dark:text-[#D8D0BE] block mb-1.5">
+              คงเหลือเดือนนี้
+            </span>
+            <div
+              className={`text-2xl sm:text-3xl font-bold tracking-tight tabular-nums truncate ${
+                balance >= 0 ? 'text-[#1D1B16] dark:text-white' : 'text-rose-600 dark:text-rose-400'
+              }`}
+            >
+              {balance < 0 ? '-' : ''}฿{fmt(Math.abs(balance))}
+            </div>
+          </div>
+          <GoldenScaleIcon size={62} className="relative z-10" />
+        </OrnateFrame>
+
+        <OrnateFrame className="kpi-sapphire p-5 flex items-center justify-between gap-2">
+          <div className="relative z-10 min-w-0">
+            <span className="text-xs font-medium text-[#5c513d] dark:text-[#D8D0BE] block mb-1.5">
+              จำนวนรายการ
+            </span>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-2xl sm:text-3xl font-bold tracking-tight tabular-nums text-[#1D1B16] dark:text-white">
+                {transactionCount}
+              </span>
+              <span className="text-sm font-medium text-[#6D624C] dark:text-[#B4AA96]">รายการ</span>
+            </div>
+          </div>
+          <GoldenCleanScrollIcon size={58} className="relative z-10" />
+        </OrnateFrame>
+      </section>
+
+      {/* Rolling 12-Month Crowned Glass-Tube Bar Chart */}
+      <OrnateFrame className="mb-6 md:mb-8">
+        <img
+          src="/cathedral-chart.jpg"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute inset-0 w-full h-full object-cover object-center opacity-32 dark:opacity-65 brightness-[1.7] contrast-[0.88] saturate-[0.65] dark:brightness-[0.9] dark:contrast-[1.08] dark:saturate-[0.85]"
+        />
+        {/* Central Gothic rose window layered subtly behind the middle bars */}
+        <img
+          src="/sidebar-arch.jpg"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute top-0 left-1/2 -translate-x-1/2 w-[56%] max-w-[540px] h-full object-cover object-center opacity-18 dark:opacity-38 mix-blend-multiply dark:mix-blend-screen [mask-image:radial-gradient(ellipse_62%_78%_at_50%_46%,black_25%,transparent_80%)]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#fffefb]/90 via-[#faf7ef]/66 to-[#fffefb]/92 dark:from-[#151411]/82 dark:via-[#141310]/38 dark:to-[#13120f]/90"
+        />
+
+        <div className="relative z-10 p-5 sm:p-6 md:p-7 h-[350px] sm:h-[400px] flex flex-col">
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
             <div>
-              <h3 className="text-base md:text-xl font-black text-slate-800 dark:text-white tracking-tight flex items-center gap-2 md:gap-3">
-                <span className="w-1.5 md:w-2 h-5 md:h-6 bg-gradient-to-b from-blue-400 to-blue-600 rounded-full"></span>
+              <h3 className="font-sans text-lg sm:text-xl font-bold tracking-tight text-[#1E1B16] dark:text-[#FFF8E6]">
                 รายรับ-รายจ่าย 12 เดือนล่าสุด
               </h3>
-              <p className="text-[10px] text-slate-500 ml-4 md:ml-5 mt-1 font-bold uppercase tracking-widest">Financial Trend (12 Months)</p>
+              <p className="text-xs text-[#6E6352] dark:text-[#C0B7A4] mt-0.5">
+                เปรียบเทียบกระแสเงินสดรายเดือนย้อนหลัง 1 ปี
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium bg-emerald-500/12 text-emerald-700 dark:text-[#6EFFBE] border border-emerald-500/45">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                รายรับ
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium bg-rose-500/12 text-rose-700 dark:text-[#FF95A8] border border-rose-500/45">
+                <span className="w-2 h-2 rounded-full bg-rose-500" />
+                รายจ่าย
+              </span>
+              <span className="hidden sm:inline-flex items-center px-3 py-1 rounded-full text-[11px] font-medium imperial-ribbon-pill text-[#6b480e] dark:text-[#EED7A0]">
+                12 เดือนล่าสุด
+              </span>
             </div>
           </div>
-          <div className="flex-1 w-full relative z-10 overflow-visible">
+
+          <div className="flex-1 w-full min-h-0">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={monthlyData} margin={{ top: 10, right: 5, left: -15, bottom: 5 }}>
-                <defs>
-                  <linearGradient id="colorIncome" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#34D399" stopOpacity={1} />
-                    <stop offset="100%" stopColor="#059669" stopOpacity={0.8} />
-                  </linearGradient>
-                  <linearGradient id="colorExpense" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#FB7185" stopOpacity={1} />
-                    <stop offset="100%" stopColor="#E11D48" stopOpacity={0.8} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" className="text-slate-200 dark:text-[#1E293B]" opacity={0.5} />
+              <BarChart data={monthlyData} margin={{ top: 22, right: 6, left: -14, bottom: 6 }} barGap={4}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(216,177,94,0.18)" />
                 <XAxis
                   dataKey="name"
                   tickLine={false}
@@ -214,379 +315,445 @@ export default function Overview({
                     return (
                       <g transform={`translate(${x},${y})`}>
                         <text
-                          x={0} y={0}
+                          x={0}
+                          y={0}
                           textAnchor="middle"
-                          fill="#64748B"
-                          fontWeight={700}
+                          fill="#d8c8a2"
+                          className="fill-[#6f5d3e] dark:fill-[#dfd2b0]"
+                          fontWeight={500}
                           fontSize={isMobile ? 9 : 11}
                           style={{ fontFamily: 'inherit' }}
                         >
-                          {payload.value}
+                          {isMobile ? String(payload.value).split(' ')[0] : payload.value}
                         </text>
                       </g>
                     );
                   }}
                 />
-                <YAxis fontSize={11} tickLine={false} axisLine={false} tick={{ fill: '#64748B', fontWeight: 700 }} tickFormatter={(val) => val >= 1000 ? (val / 1000) + 'k' : val} dx={-5} />
-                <RechartsTooltip cursor={{ fill: 'rgba(255,255,255,0.05)' }} content={({ active, payload, label }) => {
-                  if (active && payload && payload.length) {
-                    return (<div className="bg-[#0F172A]/90 backdrop-blur-xl border border-white/10 p-4 rounded-2xl shadow-[0_10px_40px_-10px_rgba(0,0,0,0.8)]">
-                      <p className="text-slate-400 font-bold text-[10px] uppercase tracking-widest mb-3">{label}</p>
-                      <div className="space-y-2.5">{payload.map((entry, index) => (<div key={`item-${index}`} className="flex items-center gap-3"><div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: entry.color }}></div><span className="text-slate-200 font-bold text-xs">{entry.name}: <span className="font-black text-white ml-1">฿{fmt(entry.value)}</span></span></div>))}</div>
-                    </div>);
-                  }
-                  return null;
-                }} />
-                <Bar dataKey="income" name="รายรับ" fill="url(#colorIncome)" radius={[6, 6, 3, 3]} maxBarSize={18} animationDuration={600} animationEasing="ease-out" />
-                <Bar dataKey="expense" name="รายจ่าย" fill="url(#colorExpense)" radius={[6, 6, 3, 3]} maxBarSize={18} animationDuration={600} animationEasing="ease-out" />
+                <YAxis
+                  fontSize={11}
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fill: '#b8a882', fontWeight: 500 }}
+                  tickFormatter={(val) => (val >= 1000 ? `${val / 1000}k` : val)}
+                  dx={-4}
+                />
+                <RechartsTooltip
+                  cursor={{ fill: 'rgba(216,177,94,0.08)' }}
+                  content={({ active, payload, label }) => {
+                    if (active && payload && payload.length) {
+                      return (
+                        <div className="cathedral-card px-4 py-3 rounded-xl shadow-2xl">
+                          <p className="text-[11px] font-semibold text-[#9b7631] dark:text-[#f2d68d] mb-2">{label}</p>
+                          <div className="space-y-1.5">
+                            {payload.map((entry, idx) => (
+                              <div key={idx} className="flex items-center justify-between gap-4 text-xs">
+                                <span className="inline-flex items-center gap-2 text-[#5c4824] dark:text-[#e6dcc0]">
+                                  <span
+                                    className="w-2 h-2 rounded-full"
+                                    style={{ backgroundColor: entry.dataKey === 'income' ? '#10B981' : '#F43F5E' }}
+                                  />
+                                  {entry.name}
+                                </span>
+                                <span className="font-bold tabular-nums text-zinc-900 dark:text-[#FFF8E6]">
+                                  ฿{fmt(entry.value)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    }
+                    return null;
+                  }}
+                />
+                <Bar dataKey="income" name="รายรับ" shape={incomeBarShape} maxBarSize={16} animationDuration={500} />
+                <Bar dataKey="expense" name="รายจ่าย" shape={expenseBarShape} maxBarSize={16} animationDuration={500} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
+      </OrnateFrame>
 
-        {/* Pie Charts Grid */}
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 md:gap-8">
-          {/* Income Pie Chart */}
-          <div className="glass-panel p-5 md:p-8 rounded-[24px] md:rounded-[32px] h-[320px] md:h-[450px] flex flex-col relative animate-fade-in-up">
-            <div className="flex items-center justify-between mb-4 relative z-10">
-              <div>
-                <h3 className="text-base md:text-xl font-black text-slate-800 dark:text-white tracking-tight flex items-center gap-2 md:gap-3">
-                  <span className="w-1.5 md:w-2 h-5 md:h-6 bg-gradient-to-b from-emerald-400 to-emerald-600 rounded-full"></span>
-                  สัดส่วนรายรับ (Income Ratio)
-                </h3>
-                <p className="text-[10px] text-slate-500 ml-4 md:ml-5 mt-1 font-bold uppercase tracking-widest">Top Income Current Month</p>
-              </div>
-            </div>
-            <div className="flex-1 flex flex-col sm:flex-row items-center relative z-10 gap-4 sm:gap-2 overflow-hidden pb-2 sm:pb-0">
-              <div className="w-full sm:w-1/2 h-[140px] sm:h-full relative flex items-center justify-center shrink-0">
-                {incomeCategoryData.length > 0 ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie data={incomeCategoryData} cx="50%" cy="50%" innerRadius={40} outerRadius={70} paddingAngle={6} dataKey="value" stroke="none" cornerRadius={6} animationDuration={600} onClick={(data) => setSelectedIncomeCategory(data.name)} style={{ cursor: 'pointer' }}>
-                        {incomeCategoryData.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.color} />)}
-                      </Pie>
-                      <RechartsTooltip content={({ active, payload }) => {
-                        if (active && payload && payload.length) {
-                          return (<div className="bg-[#0F172A]/90 backdrop-blur-xl border border-white/10 py-3 px-4 rounded-2xl flex items-center gap-3"><div className="w-3 h-3 rounded-full" style={{ backgroundColor: payload[0].payload.color }}></div><span className="text-slate-200 font-bold text-xs">{payload[0].name}: <span className="font-black text-white ml-1">฿{fmt(payload[0].value)}</span></span></div>);
-                        }
-                        return null;
-                      }} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="flex flex-col items-center justify-center text-slate-400 space-y-2.5">
-                    <div className="w-12 h-12 rounded-full border-2 border-dashed border-slate-300 dark:border-[#334155] flex items-center justify-center">
-                      <PieChartIcon size={20} className="text-slate-400 dark:text-slate-500" />
-                    </div>
-                    <span className="text-xs font-bold uppercase tracking-widest">No Data</span>
-                  </div>
-                )}
-                {incomeCategoryData.length > 0 && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    <span className="text-xl font-black text-slate-800 dark:text-white sm:text-2xl">{fmt(incomeCategoryData.reduce((acc, curr) => acc + curr.value, 0))}</span>
-                  </div>
-                )}
-              </div>
-              <div className="w-full sm:w-1/2 flex flex-col justify-start sm:justify-center space-y-2 overflow-y-auto custom-scrollbar pr-1 max-h-full">
-                {incomeCategoryData.map((entry, index) => (
-                  <div key={index} onClick={() => setSelectedIncomeCategory(entry.name)} className="flex justify-between items-center p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer group">
-                    <div className="flex items-center space-x-2 flex-1 min-w-0 pr-2">
-                      <span className="w-3 h-3 rounded-md shrink-0 group-hover:scale-110 transition-transform duration-200" style={{ backgroundColor: entry.color }}></span>
-                      <span className="text-slate-600 dark:text-[#E2E8F0] font-bold text-xs truncate group-hover:text-emerald-500 dark:group-hover:text-emerald-400 transition-colors">{entry.name}</span>
-                    </div>
-                    <span className="font-black text-slate-800 dark:text-white text-xs shrink-0 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">฿{fmt(entry.value)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+      {/* Pie Charts Grid */}
+      <section className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6 mb-6 md:mb-8">
+        <OrnateFrame className="p-5 sm:p-6 min-h-[290px] sm:h-[360px] flex flex-col" cornerSize={24}>
+          <div className="mb-4 relative z-10">
+            <h3 className="font-serif text-lg sm:text-xl font-bold text-gold">สัดส่วนรายรับ</h3>
+            <p className="text-xs text-[#6f5d3e] dark:text-[#c7bd9f] mt-0.5">แยกตามหมวดหมู่เดือนปัจจุบัน</p>
           </div>
 
-          {/* Expense Pie Chart */}
-          <div className="glass-panel p-5 md:p-8 rounded-[24px] md:rounded-[32px] h-[320px] md:h-[450px] flex flex-col relative animate-fade-in-up">
-            <div className="flex items-center justify-between mb-4 relative z-10">
-              <div>
-                <h3 className="text-base md:text-xl font-black text-slate-800 dark:text-white tracking-tight flex items-center gap-2 md:gap-3">
-                  <span className="w-1.5 md:w-2 h-5 md:h-6 bg-gradient-to-b from-purple-400 to-purple-600 rounded-full"></span>
-                  สัดส่วนรายจ่าย (Expense Ratio)
-                </h3>
-                <p className="text-[10px] text-slate-500 ml-4 md:ml-5 mt-1 font-bold uppercase tracking-widest">Top Expenses Current Month</p>
-              </div>
-            </div>
-            <div className="flex-1 flex flex-col sm:flex-row items-center relative z-10 gap-4 sm:gap-2 overflow-hidden pb-2 sm:pb-0">
-              <div className="w-full sm:w-1/2 h-[140px] sm:h-full relative flex items-center justify-center shrink-0">
-                {categoryData.length > 0 ? (
+          <div className="flex-1 flex flex-col sm:flex-row items-center gap-5 min-h-0 relative z-10">
+            <div className="w-full sm:w-1/2 h-[170px] sm:h-full relative flex items-center justify-center shrink-0">
+              {incomeCategoryData.length > 0 ? (
+                <>
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
-                      <Pie data={categoryData} cx="50%" cy="50%" innerRadius={40} outerRadius={70} paddingAngle={6} dataKey="value" stroke="none" cornerRadius={6} animationDuration={600} onClick={(data) => setSelectedExpenseCategory(data.name)} style={{ cursor: 'pointer' }}>
-                        {categoryData.map((entry, index) => <Cell key={`cell-${index}`} fill={entry.color} />)}
+                      <Pie
+                        data={incomeCategoryData}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={48}
+                        outerRadius={74}
+                        paddingAngle={3}
+                        dataKey="value"
+                        stroke="rgba(216,177,94,0.4)"
+                        strokeWidth={1}
+                        cornerRadius={3}
+                        animationDuration={450}
+                        onClick={(data) => setSelectedIncomeCategory(data.name)}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        {incomeCategoryData.map((entry, index) => (
+                          <Cell key={`inc-cell-${index}`} fill={entry.color} />
+                        ))}
                       </Pie>
-                      <RechartsTooltip content={({ active, payload }) => {
-                        if (active && payload && payload.length) {
-                          return (<div className="bg-[#0F172A]/90 backdrop-blur-xl border border-white/10 py-3 px-4 rounded-2xl flex items-center gap-3"><div className="w-3 h-3 rounded-full" style={{ backgroundColor: payload[0].payload.color }}></div><span className="text-slate-200 font-bold text-xs">{payload[0].name}: <span className="font-black text-white ml-1">฿{fmt(payload[0].value)}</span></span></div>);
-                        }
-                        return null;
-                      }} />
+                      <RechartsTooltip
+                        content={({ active, payload }) => {
+                          if (active && payload && payload.length) {
+                            return (
+                              <div className="cathedral-card px-3.5 py-2.5 rounded-xl flex items-center gap-2.5 text-xs">
+                                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: payload[0].payload.color }} />
+                                <span className="text-[#5c4824] dark:text-[#e6dcc0]">{payload[0].name}</span>
+                                <span className="font-bold tabular-nums text-zinc-900 dark:text-[#FFF8E6]">฿{fmt(payload[0].value)}</span>
+                              </div>
+                            );
+                          }
+                          return null;
+                        }}
+                      />
                     </PieChart>
                   </ResponsiveContainer>
-                ) : (
-                  <div className="flex flex-col items-center justify-center text-slate-400 space-y-2.5">
-                    <div className="w-12 h-12 rounded-full border-2 border-dashed border-slate-300 dark:border-[#334155] flex items-center justify-center">
-                      <PieChartIcon size={20} className="text-slate-400 dark:text-slate-500" />
-                    </div>
-                    <span className="text-xs font-bold uppercase tracking-widest">No Data</span>
-                  </div>
-                )}
-                {categoryData.length > 0 && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    <span className="text-xl font-black text-slate-800 dark:text-white sm:text-2xl">{fmt(categoryData.reduce((acc, curr) => acc + curr.value, 0))}</span>
+                    <span className="text-[10px] text-[#9b7631] dark:text-[#d8b15e]">รวม</span>
+                    <span className="text-base font-bold tabular-nums text-zinc-900 dark:text-[#FFF8E6]">
+                      {fmt(incomeCategoryData.reduce((acc, curr) => acc + curr.value, 0))}
+                    </span>
                   </div>
-                )}
+                </>
+              ) : (
+                <div className="flex flex-col items-center justify-center text-[#9b7631]/75 dark:text-[#d8b15e]/70 gap-2.5">
+                  <div className="w-14 h-14 rounded-full border border-dashed border-[#c5963c]/60 dark:border-[#d8b15e]/45 flex items-center justify-center">
+                    <PieChartIcon size={20} strokeWidth={1.5} />
+                  </div>
+                  <span className="text-xs">ยังไม่มีข้อมูลเดือนนี้</span>
+                </div>
+              )}
+            </div>
 
-              </div>
-              <div className="w-full sm:w-1/2 flex flex-col justify-start sm:justify-center space-y-2 overflow-y-auto custom-scrollbar pr-1 max-h-full">
-                {categoryData.map((entry, index) => (
-                  <div key={index} onClick={() => setSelectedExpenseCategory(entry.name)} className="flex justify-between items-center p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer group">
-                    <div className="flex items-center space-x-2 flex-1 min-w-0 pr-2">
-                      <span className="w-3 h-3 rounded-md shrink-0 group-hover:scale-110 transition-transform duration-200" style={{ backgroundColor: entry.color }}></span>
-                      <span className="text-slate-600 dark:text-[#E2E8F0] font-bold text-xs truncate group-hover:text-blue-500 dark:group-hover:text-blue-400 transition-colors">{entry.name}</span>
-                    </div>
-                    <span className="font-black text-slate-800 dark:text-white text-xs shrink-0 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">฿{fmt(entry.value)}</span>
-                  </div>
-                ))}
-              </div>
+            <div className="w-full sm:w-1/2 flex flex-col justify-start sm:justify-center gap-1 overflow-y-auto custom-scrollbar max-h-[200px] sm:max-h-full">
+              {incomeCategoryData.map((entry, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  onClick={() => setSelectedIncomeCategory(entry.name)}
+                  className="flex justify-between items-center px-2.5 py-2 rounded-lg hover:bg-[#d8b15e]/12 transition-colors cursor-pointer text-left"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0 pr-2">
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0 border border-[#f5dc93]/60" style={{ backgroundColor: entry.color }} />
+                    <span className="text-xs font-medium text-[#4e3e23] dark:text-[#e6dcc0] truncate">{entry.name}</span>
+                  </span>
+                  <span className="text-xs font-bold tabular-nums text-zinc-900 dark:text-[#FFF8E6] shrink-0">
+                    ฿{fmt(entry.value)}
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
-        </div>
-      </div>
+        </OrnateFrame>
+
+        <OrnateFrame className="p-5 sm:p-6 min-h-[290px] sm:h-[360px] flex flex-col" cornerSize={24}>
+          <div className="mb-4 relative z-10">
+            <h3 className="font-serif text-lg sm:text-xl font-bold text-gold">สัดส่วนรายจ่าย</h3>
+            <p className="text-xs text-[#6f5d3e] dark:text-[#c7bd9f] mt-0.5">แยกตามหมวดหมู่เดือนปัจจุบัน</p>
+          </div>
+
+          <div className="flex-1 flex flex-col sm:flex-row items-center gap-5 min-h-0 relative z-10">
+            <div className="w-full sm:w-1/2 h-[170px] sm:h-full relative flex items-center justify-center shrink-0">
+              {categoryData.length > 0 ? (
+                <>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={categoryData}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={48}
+                        outerRadius={74}
+                        paddingAngle={3}
+                        dataKey="value"
+                        stroke="rgba(216,177,94,0.4)"
+                        strokeWidth={1}
+                        cornerRadius={3}
+                        animationDuration={450}
+                        onClick={(data) => setSelectedExpenseCategory(data.name)}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        {categoryData.map((entry, index) => (
+                          <Cell key={`exp-cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <RechartsTooltip
+                        content={({ active, payload }) => {
+                          if (active && payload && payload.length) {
+                            return (
+                              <div className="cathedral-card px-3.5 py-2.5 rounded-xl flex items-center gap-2.5 text-xs">
+                                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: payload[0].payload.color }} />
+                                <span className="text-[#5c4824] dark:text-[#e6dcc0]">{payload[0].name}</span>
+                                <span className="font-bold tabular-nums text-zinc-900 dark:text-[#FFF8E6]">฿{fmt(payload[0].value)}</span>
+                              </div>
+                            );
+                          }
+                          return null;
+                        }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                    <span className="text-[10px] text-[#9b7631] dark:text-[#d8b15e]">รวม</span>
+                    <span className="text-base font-bold tabular-nums text-zinc-900 dark:text-[#FFF8E6]">
+                      {fmt(categoryData.reduce((acc, curr) => acc + curr.value, 0))}
+                    </span>
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-col items-center justify-center text-[#9b7631]/75 dark:text-[#d8b15e]/70 gap-2.5">
+                  <div className="w-14 h-14 rounded-full border border-dashed border-[#c5963c]/60 dark:border-[#d8b15e]/45 flex items-center justify-center">
+                    <PieChartIcon size={20} strokeWidth={1.5} />
+                  </div>
+                  <span className="text-xs">ยังไม่มีข้อมูลเดือนนี้</span>
+                </div>
+              )}
+            </div>
+
+            <div className="w-full sm:w-1/2 flex flex-col justify-start sm:justify-center gap-1 overflow-y-auto custom-scrollbar max-h-[200px] sm:max-h-full">
+              {categoryData.map((entry, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  onClick={() => setSelectedExpenseCategory(entry.name)}
+                  className="flex justify-between items-center px-2.5 py-2 rounded-lg hover:bg-[#d8b15e]/12 transition-colors cursor-pointer text-left"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0 pr-2">
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0 border border-[#f5dc93]/60" style={{ backgroundColor: entry.color }} />
+                    <span className="text-xs font-medium text-[#4e3e23] dark:text-[#e6dcc0] truncate">{entry.name}</span>
+                  </span>
+                  <span className="text-xs font-bold tabular-nums text-zinc-900 dark:text-[#FFF8E6] shrink-0">
+                    ฿{fmt(entry.value)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </OrnateFrame>
+      </section>
 
       {/* Expense Detail Modal */}
-      {
-        selectedExpenseCategory && (
-          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-slate-900/60 dark:bg-[#030610]/80 backdrop-blur-sm animate-fade-in" onClick={() => setSelectedExpenseCategory(null)}></div>
-            <div className="relative glass-panel w-full max-w-lg rounded-[24px] md:rounded-[32px] overflow-hidden shadow-2xl flex flex-col max-h-[85vh] animate-zoom-in">
-              <div className="flex items-center justify-between p-5 md:p-6 border-b border-slate-200/50 dark:border-white/5 bg-slate-50/50 dark:bg-[#0A101D]/50 backdrop-blur-md">
-                <div className="flex items-center gap-3">
-                  <div className="w-3 h-6 rounded-full" style={{ backgroundColor: categories.find(c => c.name === selectedExpenseCategory)?.color || '#94A3B8' }}></div>
-                  <div>
-                    <h3 className="text-lg md:text-xl font-black text-slate-800 dark:text-white tracking-tight">{selectedExpenseCategory}</h3>
-                    <p className="text-xs text-slate-500 font-bold uppercase tracking-widest mt-0.5">Expense Details</p>
+      {selectedExpenseCategory && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#040812]/75 backdrop-blur-sm animate-fade-in"
+          onClick={() => setSelectedExpenseCategory(null)}
+        >
+          <div className="w-full max-w-lg animate-zoom-in" onClick={(e) => e.stopPropagation()}>
+            <OrnateFrame className="flex flex-col max-h-[85vh]" cornerSize={24}>
+              <div className="flex items-center justify-between px-6 py-4 border-b border-[#b68a38]/30 dark:border-[#d8b15e]/25">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: categories.find((c) => c.name === selectedExpenseCategory)?.color || '#71717A' }}
+                  />
+                  <div className="min-w-0">
+                    <h3 className="font-serif text-xl font-bold text-gold truncate">{selectedExpenseCategory}</h3>
+                    <p className="text-xs text-[#705e3f] dark:text-[#c7bd9f]">รายละเอียดรายจ่ายเดือนนี้</p>
                   </div>
                 </div>
-                <button onClick={() => setSelectedExpenseCategory(null)} className="w-10 h-10 rounded-full bg-slate-200/50 dark:bg-white/5 flex items-center justify-center text-slate-500 hover:text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-500/20 transition-all">
+                <button onClick={() => setSelectedExpenseCategory(null)} className="btn-ghost p-2">
                   <X size={18} />
                 </button>
               </div>
-              <div className="p-4 md:p-6 overflow-y-auto custom-scrollbar flex-1 space-y-3">
-                {currentMonthTransactions.filter(t => t.type === 'EXPENSE' && (t.description === selectedExpenseCategory || (!t.description && selectedExpenseCategory === 'อื่นๆ'))).map((t, idx) => (
-                  <div key={idx} className="flex flex-col p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border border-slate-200 dark:border-white/5 hover:border-slate-300 dark:hover:border-white/10 transition-colors">
-                    <div className="flex justify-between items-start mb-2">
-                      <span className="text-sm font-black text-slate-800 dark:text-white">{formatThaiDate(t.transaction_date)}</span>
-                      <span className="font-black text-rose-500 text-lg tracking-tight">-฿{fmt(t.amount)}</span>
-                    </div>
-                    {(() => {
-                      const cleanNote = cleanTransactionNote(t.note);
-                      return cleanNote ? (
-                        <div className="flex gap-2">
-                          <span className="text-[10px] uppercase font-black tracking-widest text-slate-400 dark:text-slate-500 shrink-0 mt-0.5">NOTE:</span>
-                          <p className="text-xs font-medium text-slate-600 dark:text-white/70">{cleanNote}</p>
+              <div className="divide-y divide-[#b68a38]/20 dark:divide-[#d8b15e]/15 overflow-y-auto custom-scrollbar flex-1">
+                {currentMonthTransactions
+                  .filter((t) => t.type === 'EXPENSE' && (t.description === selectedExpenseCategory || (!t.description && selectedExpenseCategory === 'อื่นๆ')))
+                  .map((t, idx) => {
+                    const cleanNote = cleanTransactionNote(t.note);
+                    return (
+                      <div key={idx} className="px-6 py-4 flex items-start justify-between gap-4">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-zinc-900 dark:text-[#FFF8E6]">{formatThaiDate(t.transaction_date)}</p>
+                          {cleanNote && <p className="text-xs text-[#705e3f] dark:text-[#c7bd9f] mt-0.5">{cleanNote}</p>}
                         </div>
-                      ) : null;
-                    })()}
-                  </div>
-                ))}
-                {currentMonthTransactions.filter(t => t.type === 'EXPENSE' && (t.description === selectedExpenseCategory || (!t.description && selectedExpenseCategory === 'อื่นๆ'))).length === 0 && (
-                  <div className="text-center py-8 text-slate-500 font-black tracking-widest text-sm uppercase">ไม่มีรายการ</div>
-                )}
+                        <span className="text-sm font-bold tabular-nums text-rose-600 dark:text-[#FF8585] shrink-0">
+                          -฿{fmt(t.amount)}
+                        </span>
+                      </div>
+                    );
+                  })}
               </div>
-            </div>
+            </OrnateFrame>
           </div>
-        )
-      }
+        </div>
+      )}
 
       {/* Income Detail Modal */}
-      {
-        selectedIncomeCategory && (
-          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
-            <div className="absolute inset-0 bg-slate-900/60 dark:bg-[#030610]/80 backdrop-blur-sm animate-fade-in" onClick={() => setSelectedIncomeCategory(null)}></div>
-            <div className="relative glass-panel w-full max-w-lg rounded-[24px] md:rounded-[32px] overflow-hidden shadow-2xl flex flex-col max-h-[85vh] animate-zoom-in">
-              <div className="flex items-center justify-between p-5 md:p-6 border-b border-slate-200/50 dark:border-white/5 bg-slate-50/50 dark:bg-[#0A101D]/50 backdrop-blur-md">
-                <div className="flex items-center gap-3">
-                  <div className="w-3 h-6 rounded-full" style={{ backgroundColor: categories.find(c => c.name === selectedIncomeCategory)?.color || '#34D399' }}></div>
-                  <div>
-                    <h3 className="text-lg md:text-xl font-black text-slate-800 dark:text-white tracking-tight">{selectedIncomeCategory}</h3>
-                    <p className="text-xs text-slate-500 font-bold uppercase tracking-widest mt-0.5">Income Details</p>
+      {selectedIncomeCategory && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-[#040812]/75 backdrop-blur-sm animate-fade-in"
+          onClick={() => setSelectedIncomeCategory(null)}
+        >
+          <div className="w-full max-w-lg animate-zoom-in" onClick={(e) => e.stopPropagation()}>
+            <OrnateFrame className="flex flex-col max-h-[85vh]" cornerSize={24}>
+              <div className="flex items-center justify-between px-6 py-4 border-b border-[#b68a38]/30 dark:border-[#d8b15e]/25">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    style={{ backgroundColor: categories.find((c) => c.name === selectedIncomeCategory)?.color || '#10B981' }}
+                  />
+                  <div className="min-w-0">
+                    <h3 className="font-serif text-xl font-bold text-gold truncate">{selectedIncomeCategory}</h3>
+                    <p className="text-xs text-[#705e3f] dark:text-[#c7bd9f]">รายละเอียดรายรับเดือนนี้</p>
                   </div>
                 </div>
-                <button onClick={() => setSelectedIncomeCategory(null)} className="w-10 h-10 rounded-full bg-slate-200/50 dark:bg-white/5 flex items-center justify-center text-slate-500 hover:text-emerald-500 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-all">
+                <button onClick={() => setSelectedIncomeCategory(null)} className="btn-ghost p-2">
                   <X size={18} />
                 </button>
               </div>
-              <div className="p-4 md:p-6 overflow-y-auto custom-scrollbar flex-1 space-y-3">
-                {currentMonthTransactions.filter(t => t.type === 'INCOME' && (t.description === selectedIncomeCategory || (!t.description && selectedIncomeCategory === 'อื่นๆ'))).map((t, idx) => {
-                  const inKind = isInKindTransaction(t);
-                  const cleanNote = cleanTransactionNote(t.note);
-                  return (
-                    <div key={idx} className={`flex flex-col p-4 rounded-2xl bg-slate-50 dark:bg-white/[0.02] border ${inKind ? 'border-purple-400/40 dark:border-purple-500/30' : 'border-slate-200 dark:border-white/5'} hover:border-slate-300 dark:hover:border-white/10 transition-colors`}>
-                      <div className="flex justify-between items-start mb-2">
-                        <div className="flex items-center gap-2">
-                          {inKind && <span className="text-[10px] font-black text-purple-600 dark:text-purple-400 bg-purple-100 dark:bg-purple-950/60 px-2 py-0.5 rounded-md">🎁 สิ่งของ</span>}
-                          <span className="text-sm font-black text-slate-800 dark:text-white">{formatThaiDate(t.transaction_date)}</span>
+              <div className="divide-y divide-[#b68a38]/20 dark:divide-[#d8b15e]/15 overflow-y-auto custom-scrollbar flex-1">
+                {currentMonthTransactions
+                  .filter((t) => t.type === 'INCOME' && (t.description === selectedIncomeCategory || (!t.description && selectedIncomeCategory === 'อื่นๆ')))
+                  .map((t, idx) => {
+                    const inKind = isInKindTransaction(t);
+                    const cleanNote = cleanTransactionNote(t.note);
+                    return (
+                      <div key={idx} className="px-6 py-4 flex items-start justify-between gap-4">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-medium text-zinc-900 dark:text-[#FFF8E6]">{formatThaiDate(t.transaction_date)}</p>
+                            {inKind && (
+                              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-400/30">
+                                สิ่งของ
+                              </span>
+                            )}
+                          </div>
+                          {cleanNote && <p className="text-xs text-[#705e3f] dark:text-[#c7bd9f] mt-0.5">{cleanNote}</p>}
                         </div>
-                        <span className={`font-black text-lg tracking-tight ${inKind ? 'text-purple-600 dark:text-purple-400' : 'text-emerald-500'}`}>{inKind ? '' : '+'}฿{fmt(t.amount)}</span>
+                        <span
+                          className={`text-sm font-bold tabular-nums shrink-0 ${
+                            inKind ? 'text-purple-600 dark:text-purple-300' : 'text-emerald-600 dark:text-[#6EFFBE]'
+                          }`}
+                        >
+                          {inKind ? '' : '+'}฿{fmt(t.amount)}
+                        </span>
                       </div>
-                      {cleanNote && (
-                        <div className="flex gap-2">
-                          <span className="text-[10px] uppercase font-black tracking-widest text-slate-400 dark:text-slate-500 shrink-0 mt-0.5">NOTE:</span>
-                          <p className="text-xs font-medium text-slate-600 dark:text-white/70">{cleanNote}</p>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-                {currentMonthTransactions.filter(t => t.type === 'INCOME' && (t.description === selectedIncomeCategory || (!t.description && selectedIncomeCategory === 'อื่นๆ'))).length === 0 && (
-                  <div className="text-center py-8 text-slate-500 font-black tracking-widest text-sm uppercase">ไม่มีรายการ</div>
-                )}
+                    );
+                  })}
               </div>
-            </div>
+            </OrnateFrame>
           </div>
-        )
-      }
+        </div>
+      )}
 
-      {/* Recent Transactions — Card on mobile, Table on desktop */}
-      <div className="glass-panel rounded-[24px] md:rounded-[32px] overflow-hidden animate-fade-in-up flex flex-col" style={{ animationDelay: '0.7s' }}>
-        <div className="px-5 md:px-8 py-4 md:py-6 border-b border-slate-200/50 dark:border-white/10 flex justify-between items-center bg-slate-50/50 dark:bg-[#0B1121]/50 backdrop-blur-md">
-          <div className="flex items-center gap-3">
-            <div className="w-1.5 md:w-2 h-5 md:h-6 bg-gradient-to-b from-indigo-400 to-indigo-600 rounded-full"></div>
-            <div>
-              <h3 className="text-base md:text-lg font-black text-slate-800 dark:text-white tracking-tight leading-none">บันทึกธุรกรรมล่าสุด</h3>
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-0.5">Recent Transactions History</p>
-            </div>
+      {/* Recent Transactions Ledger */}
+      <OrnateFrame cornerSize={26}>
+        <div className="px-5 sm:px-7 py-4 border-b border-[#b68a38]/30 dark:border-[#d8b15e]/25 flex items-center justify-between gap-3 relative z-10">
+          <div>
+            <h3 className="font-serif text-lg sm:text-xl font-bold text-gold">ธุรกรรมล่าสุด</h3>
+            <p className="text-xs text-[#6f5d3e] dark:text-[#c7bd9f] mt-0.5">
+              {quickSearch.trim() ? `ผลการค้นหา "${quickSearch.trim()}" (${recentFiltered.length} รายการ)` : 'แสดง 6 รายการล่าสุดในระบบ'}
+            </p>
           </div>
           {isLoggedIn && (
-            <button onClick={() => setActiveMenu('record')} className="px-4 py-2 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-black uppercase tracking-wider hover:bg-blue-500 hover:text-white transition-all duration-300 border border-transparent hover:border-blue-400 shadow-sm whitespace-nowrap">
-              ดูทั้งหมด
+            <button
+              type="button"
+              onClick={() => setActiveMenu('record')}
+              className="btn-secondary px-3.5 py-1.5 text-xs inline-flex items-center gap-1 whitespace-nowrap"
+            >
+              <span>ดูทั้งหมด</span>
+              <ChevronRight size={14} />
             </button>
           )}
         </div>
 
-        {/* Premium Card Grid — All screens */}
-        <div className="px-3 pb-4 pt-1 grid grid-cols-1 md:grid-cols-2 gap-3">
-          {transactions.slice(0, 6).map((tx) => {
-            const isIncome = tx.type === 'INCOME';
-            const inKind = isInKindTransaction(tx);
-            const cleanNote = cleanTransactionNote(tx.note);
+        {recentFiltered.length === 0 ? (
+          <div className="px-6 py-14 flex flex-col items-center justify-center text-[#9b7631] dark:text-[#d8b15e]/70 gap-2 relative z-10">
+            <ScrollText size={24} strokeWidth={1.5} />
+            <span className="text-xs">{quickSearch.trim() ? 'ไม่พบรายการที่ตรงกับคำค้นหา' : 'ยังไม่มีรายการธุรกรรม'}</span>
+          </div>
+        ) : (
+          <div className="divide-y divide-[#b68a38]/20 dark:divide-[#d8b15e]/15 relative z-10">
+            {recentFiltered.map((tx) => {
+              const isIncome = tx.type === 'INCOME';
+              const inKind = isInKindTransaction(tx);
+              const deposited = isBankDeposited(tx);
+              const cleanNote = cleanTransactionNote(tx.note);
 
-            return (
-              <div
-                key={tx.id}
-                className={`glass-panel relative rounded-[22px] overflow-hidden
-                  border ${inKind ? 'border-purple-400/50 dark:border-purple-500/40 bg-purple-950/10' : (isIncome ? 'border-emerald-400/40 dark:border-emerald-500/30' : 'border-rose-400/40 dark:border-rose-500/30')}`}
-              >
-                {/* Top shimmer accent line */}
-                <div className={`absolute top-0 left-0 right-0 h-[2px] ${inKind
-                  ? 'bg-gradient-to-r from-transparent via-purple-400 to-transparent'
-                  : (isIncome ? 'bg-gradient-to-r from-transparent via-emerald-400 to-transparent' : 'bg-gradient-to-r from-transparent via-rose-400 to-transparent')}`}
-                />
-                {/* Ambient glow orb */}
-                <div className={`absolute -top-8 -right-8 w-28 h-28 rounded-full blur-3xl pointer-events-none opacity-0 dark:opacity-100 ${inKind ? 'bg-purple-500/25' : (isIncome ? 'bg-emerald-500/20' : 'bg-rose-500/20')}`} />
-
-                {/* ─── HEADER: ประเภท + วันที่ ─── */}
-                <div className="relative flex items-center justify-between px-5 pt-4 pb-3">
-                  <div className="flex items-center gap-2.5">
-                    <div className={`w-2 h-2 rounded-full shrink-0 ${inKind
-                      ? 'bg-purple-400 shadow-[0_0_10px_rgba(168,85,247,0.9)]'
-                      : (isIncome ? 'bg-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.9)]' : 'bg-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.9)]')}`}
-                    />
-                    {inKind ? (
-                      <span className="text-xs md:text-sm font-black tracking-[0.15em] uppercase text-purple-400 flex items-center gap-1">
-                        🎁 ถวายสิ่งของ/จ่ายให้
-                      </span>
-                    ) : (
-                      <span className={`text-sm font-black tracking-[0.25em] uppercase ${isIncome ? 'text-emerald-500 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}`}>
-                        {isIncome ? 'รายรับ' : 'รายจ่าย'}
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-sm text-slate-500 dark:text-white font-bold tracking-wide">
-                    {formatThaiDate(tx.transaction_date)}
-                  </span>
-                </div>
-
-                {/* Divider */}
-                <div className={`mx-5 h-px ${inKind
-                  ? 'bg-gradient-to-r from-transparent via-purple-500/30 to-transparent'
-                  : (isIncome ? 'bg-gradient-to-r from-transparent via-emerald-500/30 to-transparent' : 'bg-gradient-to-r from-transparent via-rose-500/30 to-transparent')}`}
-                />
-
-                {/* ─── BODY: หมวดหมู่ + จำนวน + รูป ─── */}
-                <div className="relative flex items-center justify-between px-5 py-4">
-                  {/* Left: category & amount */}
-                  <div className="flex-1 min-w-0 mr-4">
-                    <p className="text-base font-black text-slate-800 dark:text-white mb-1.5 truncate tracking-tight">
-                      {tx.description}
-                    </p>
-                    {inKind ? (
-                      <span className="text-2xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-purple-400 via-indigo-300 to-purple-300">
-                        ฿{fmt(tx.amount)}
-                      </span>
-                    ) : (
-                      <span className={`text-2xl font-black tracking-tight ${isIncome
-                        ? 'text-transparent bg-clip-text bg-gradient-to-r from-emerald-500 to-emerald-600 dark:from-emerald-300 dark:to-emerald-500'
-                        : 'text-transparent bg-clip-text bg-gradient-to-r from-rose-500 to-rose-600 dark:from-rose-300 dark:to-rose-500'}`}
-                      >
-                        {isIncome ? '+' : '-'}฿{fmt(tx.amount)}
-                      </span>
-                    )}
-                  </div>
-                  {/* Right: receipt image */}
+              return (
+                <div
+                  key={tx.id}
+                  className="px-5 sm:px-7 py-4 flex items-center gap-3.5 sm:gap-4 hover:bg-[#d8b15e]/[0.07] transition-colors"
+                >
                   <button
+                    type="button"
+                    disabled={!tx.image_url}
                     onClick={() => tx.image_url && handleViewImage(tx.image_url)}
-                    className={`relative w-16 h-16 rounded-2xl flex-shrink-0 flex items-center justify-center overflow-hidden transition-all duration-300 active:scale-95
-                      ${tx.image_url
-                        ? `cursor-pointer border-2 ${inKind ? 'border-purple-500/50 shadow-[0_0_20px_rgba(168,85,247,0.3)] hover:shadow-[0_0_30px_rgba(168,85,247,0.5)]' : (isIncome ? 'border-emerald-500/50 shadow-[0_0_20px_rgba(16,185,129,0.3)] hover:shadow-[0_0_30px_rgba(16,185,129,0.5)]' : 'border-rose-500/50 shadow-[0_0_20px_rgba(244,63,94,0.3)] hover:shadow-[0_0_30px_rgba(244,63,94,0.5)]')}`
-                        : 'border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 cursor-default opacity-40'}`}
+                    className={`w-11 h-11 rounded-xl shrink-0 overflow-hidden flex items-center justify-center border transition-all ${
+                      tx.image_url
+                        ? 'border-[#d8b15e]/60 cursor-pointer hover:border-[#f8e3a3]'
+                        : 'border-[#b68a38]/30 dark:border-[#d8b15e]/25 bg-[#d8b15e]/10 cursor-default'
+                    }`}
+                    title={tx.image_url ? 'ดูหลักฐาน' : undefined}
                   >
-                    {tx.image_url
-                      ? <img src={tx.image_url} alt="Receipt" className="w-full h-full object-cover" />
-                      : <ImageIcon size={20} className="text-slate-400 dark:text-white/30" />
-                    }
+                    {tx.image_url ? (
+                      <img src={tx.image_url} alt="Receipt" className="w-full h-full object-cover" />
+                    ) : inKind ? (
+                      <ImageIcon size={16} strokeWidth={1.6} className="text-purple-500" />
+                    ) : isIncome ? (
+                      <ArrowDownLeft size={16} strokeWidth={1.85} className="text-emerald-600 dark:text-[#6EFFBE]" />
+                    ) : (
+                      <ArrowUpRight size={16} strokeWidth={1.85} className="text-rose-600 dark:text-[#FF8585]" />
+                    )}
                   </button>
-                </div>
 
-                {/* Divider */}
-                <div className={`mx-5 h-px ${inKind
-                  ? 'bg-gradient-to-r from-transparent via-purple-500/20 to-transparent'
-                  : (isIncome ? 'bg-gradient-to-r from-transparent via-emerald-500/20 to-transparent' : 'bg-gradient-to-r from-transparent via-rose-500/20 to-transparent')}`}
-                />
-
-                {/* ─── FOOTER: หมายเหตุ + ดูทั้งหมด ─── */}
-                <div className="flex items-center justify-between px-5 py-3.5">
-                  <div className="flex items-center gap-2 min-w-0 flex-1 mr-2">
-                    <span className="text-slate-400 dark:text-white/25 text-[10px] font-black uppercase tracking-widest shrink-0">NOTE</span>
-                    <span className="text-xs text-slate-500 dark:text-white/60 font-medium truncate">{cleanNote || (inKind ? 'ถวายสิ่งของ/ชำระให้โดยตรง' : '—')}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <p className="text-sm font-semibold text-zinc-900 dark:text-[#FFF8E6] truncate">
+                        {tx.description}
+                      </p>
+                      {inKind && (
+                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-400/35 whitespace-nowrap">
+                          สิ่งของ/จ่ายให้
+                        </span>
+                      )}
+                      {!inKind && deposited && (
+                        <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-400/30 whitespace-nowrap">
+                          เข้าธนาคารแล้ว
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#6f5d3e] dark:text-[#bfb495] truncate mt-0.5">
+                      {formatThaiDate(tx.transaction_date)}
+                      {cleanNote ? ` · ${cleanNote}` : ''}
+                    </p>
                   </div>
-                  {isLoggedIn && (
-                    <button
-                      onClick={() => setActiveMenu('record')}
-                      className="flex items-center gap-1 text-[11px] font-black text-indigo-500 dark:text-cyan-400 hover:text-indigo-600 dark:hover:text-cyan-300 active:scale-95 transition-all shrink-0"
+
+                  <div className="text-right shrink-0">
+                    <span
+                      className={`text-sm sm:text-base font-bold tabular-nums whitespace-nowrap ${
+                        inKind
+                          ? 'text-purple-600 dark:text-[#D8B4FE]'
+                          : isIncome
+                            ? 'text-emerald-600 dark:text-[#6EFFBE]'
+                            : 'text-rose-600 dark:text-[#FF8585]'
+                      }`}
                     >
-                      ดูทั้งหมด
-                      <span className="text-[10px]">→</span>
-                    </button>
-                  )}
+                      {inKind ? '' : isIncome ? '+' : '-'}฿{fmt(tx.amount)}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-          {transactions.length === 0 && (
-            <div className="p-10 flex flex-col items-center text-slate-400 space-y-3">
-              <Receipt size={28} className="text-slate-300 dark:text-slate-600" />
-              <span className="text-sm font-bold uppercase tracking-wider">No Transactions Found</span>
-            </div>
-          )}
-        </div>
-      </div>
+              );
+            })}
+          </div>
+        )}
+      </OrnateFrame>
     </div>
   );
 }

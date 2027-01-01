@@ -11,12 +11,26 @@ import {
   deleteCategory,
   getNewTransactions,
   checkAuth,
-  logout
+  logout,
 } from './supabase';
 
 import {
-  LayoutDashboard, ArrowLeftRight, Tags, PieChart as PieChartIcon,
-  Sun, Moon, LogOut, X, Trash2, Upload, Lock, AlertTriangle, CheckCircle, Menu, Camera, Bell
+  LayoutDashboard,
+  ArrowLeftRight,
+  Tags,
+  PieChart as PieChartIcon,
+  Sun,
+  Moon,
+  LogOut,
+  X,
+  Trash2,
+  Upload,
+  Lock,
+  AlertTriangle,
+  CheckCircle2,
+  Menu,
+  Camera,
+  Bell,
 } from 'lucide-react';
 
 import Overview from './pages/Overview';
@@ -26,9 +40,21 @@ import Reports from './pages/Reports';
 import Login from './pages/Login';
 import NotificationToast from './components/NotificationToast';
 import NotificationSettingsModal from './components/NotificationSettingsModal';
-import { sendTransactionNotification, isInKindTransaction, isBankDeposited, withBankDepositTag, cleanTransactionNote } from './services/notificationService';
+import { OrnateFrame, GoldDivider, RoyalCrown, NavQuillIcon, NavShieldIcon, NavScrollIcon } from './components/CathedralDecor';
+import {
+  sendTransactionNotification,
+  getNotificationSettings,
+  isInKindTransaction,
+  isBankDeposited,
+  withBankDepositTag,
+  cleanTransactionNote,
+} from './services/notificationService';
 
-const CATEGORY_COLORS = ['#EF4444', '#F87171', '#F97316', '#EAB308', '#84CC16', '#10B981', '#059669', '#14B8A6', '#06B6D4', '#0EA5E9', '#3B82F6', '#6366F1', '#8B5CF6', '#A855F7', '#D946EF', '#EC4899', '#64748B'];
+const CATEGORY_COLORS = [
+  '#EF4444', '#F87171', '#F97316', '#EAB308', '#84CC16', '#10B981',
+  '#059669', '#14B8A6', '#06B6D4', '#0EA5E9', '#3B82F6', '#6366F1',
+  '#8B5CF6', '#A855F7', '#D946EF', '#EC4899', '#71717A',
+];
 
 const getLocalDateString = (date = new Date()) => {
   const y = date.getFullYear();
@@ -64,10 +90,10 @@ function App() {
 
   const showSuccess = (title, message) => {
     setSuccessModal({ isOpen: true, title, message });
-    setTimeout(() => setSuccessModal(prev => ({ ...prev, isOpen: false })), 2500);
+    setTimeout(() => setSuccessModal((prev) => ({ ...prev, isOpen: false })), 2500);
   };
 
-  const dismissToast = useCallback((id) => setToasts(prev => prev.filter(t => t.id !== id)), []);
+  const dismissToast = useCallback((id) => setToasts((prev) => prev.filter((t) => t.id !== id)), []);
 
   const playAppNotificationSound = () => {
     try {
@@ -77,7 +103,7 @@ function App() {
       oscillator.connect(gainNode);
       gainNode.connect(audioCtx.destination);
       oscillator.type = 'sine';
-      oscillator.frequency.setValueAtTime(800, audioCtx.currentTime); 
+      oscillator.frequency.setValueAtTime(800, audioCtx.currentTime);
       oscillator.frequency.exponentialRampToValueAtTime(1500, audioCtx.currentTime + 0.1);
       gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
       gainNode.gain.linearRampToValueAtTime(0.3, audioCtx.currentTime + 0.05);
@@ -102,25 +128,25 @@ function App() {
     }
   }, []);
 
-  // ส่ง Web Notification จริงไปยัง notification bar ของมือถือ/คอม
   const sendWebNotification = (title, body) => {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     try {
-      // ใช้ Service Worker showNotification (รองรับมือถือดีกว่า new Notification)
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.ready.then(reg => {
-          reg.showNotification(title, {
-            body,
-            icon: '/pwa-192x192.png?v=7',
-            badge: '/pwa-192x192.png',
-            vibrate: [200, 100, 200],
-            tag: 'hwp-transaction',
-            renotify: true,
-            data: { url: '/' }
+        navigator.serviceWorker.ready
+          .then((reg) => {
+            reg.showNotification(title, {
+              body,
+              icon: '/pwa-192x192.png?v=7',
+              badge: '/pwa-192x192.png',
+              vibrate: [200, 100, 200],
+              tag: 'hwp-transaction',
+              renotify: true,
+              data: { url: '/' },
+            });
+          })
+          .catch(() => {
+            new Notification(title, { body, icon: '/pwa-192x192.png?v=7' });
           });
-        }).catch(() => {
-          new Notification(title, { body, icon: '/pwa-192x192.png?v=7' });
-        });
       } else {
         new Notification(title, { body, icon: '/pwa-192x192.png?v=7', vibrate: [200, 100, 200] });
       }
@@ -145,9 +171,20 @@ function App() {
   const [isCategoryFormOpen, setIsCategoryFormOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [editingBankDeposited, setEditingBankDeposited] = useState(false);
-  const [donationType, setDonationType] = useState('CASH'); // 'CASH' or 'IN_KIND'
-  const [formData, setFormData] = useState(() => ({ transaction_date: getLocalDateString(), type: 'EXPENSE', description: '', amount: '', note: '' }));
-  const [categoryFormData, setCategoryFormData] = useState({ id: null, name: '', type: 'EXPENSE', color: CATEGORY_COLORS[11] });
+  const [donationType, setDonationType] = useState('CASH');
+  const [formData, setFormData] = useState(() => ({
+    transaction_date: getLocalDateString(),
+    type: 'EXPENSE',
+    description: '',
+    amount: '',
+    note: '',
+  }));
+  const [categoryFormData, setCategoryFormData] = useState({
+    id: null,
+    name: '',
+    type: 'EXPENSE',
+    color: CATEGORY_COLORS[11],
+  });
   const [imagePreview, setImagePreview] = useState(null);
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
   const [viewImageUrl, setViewImageUrl] = useState(null);
@@ -176,47 +213,57 @@ function App() {
   const [overviewExpenseCategory, setOverviewExpenseCategory] = useState(null);
   const [overviewIncomeCategory, setOverviewIncomeCategory] = useState(null);
   const isLoggedInRef = useRef(isLoggedIn);
-  useEffect(() => { isLoggedInRef.current = isLoggedIn; }, [isLoggedIn]);
-  
-  useEffect(() => { sessionStorage.setItem('activeMenu', activeMenu); }, [activeMenu]);
+  useEffect(() => {
+    isLoggedInRef.current = isLoggedIn;
+  }, [isLoggedIn]);
+
+  useEffect(() => {
+    sessionStorage.setItem('activeMenu', activeMenu);
+  }, [activeMenu]);
 
   // ── History / Mobile Back Button Management ──
-  const getRootHistoryState = useCallback(() => ({
-    __hwp: true,
-    depth: 0,
-    menu: 'overview',
-    monthDetail: null,
-    week: 'all',
-    showLogin: false,
-    overlay: null,
-  }), []);
+  const getRootHistoryState = useCallback(
+    () => ({
+      __hwp: true,
+      depth: 0,
+      menu: 'overview',
+      monthDetail: null,
+      week: 'all',
+      showLogin: false,
+      overlay: null,
+    }),
+    []
+  );
 
   const readHistoryState = () => {
     const st = window.history.state;
     return st && st.__hwp ? st : getRootHistoryState();
   };
 
-  const applyHistoryState = useCallback((rawState) => {
-    const st = rawState && rawState.__hwp ? rawState : getRootHistoryState();
-    const staffOnly = st.menu === 'record' || st.menu === 'categories';
-    const safeMenu = staffOnly && !isLoggedInRef.current ? 'overview' : (st.menu || 'overview');
-    const safeMonth = safeMenu === 'reports' ? (st.monthDetail ?? null) : null;
-    const safeWeek = safeMenu === 'reports' && safeMonth ? (st.week ?? 'all') : 'all';
+  const applyHistoryState = useCallback(
+    (rawState) => {
+      const st = rawState && rawState.__hwp ? rawState : getRootHistoryState();
+      const staffOnly = st.menu === 'record' || st.menu === 'categories';
+      const safeMenu = staffOnly && !isLoggedInRef.current ? 'overview' : st.menu || 'overview';
+      const safeMonth = safeMenu === 'reports' ? (st.monthDetail ?? null) : null;
+      const safeWeek = safeMenu === 'reports' && safeMonth ? (st.week ?? 'all') : 'all';
 
-    setActiveMenu(safeMenu);
-    setReportMonthDetail(safeMonth);
-    setReportWeek(safeWeek);
-    setShowLoginScreen(Boolean(st.showLogin) && !isLoggedInRef.current);
+      setActiveMenu(safeMenu);
+      setReportMonthDetail(safeMonth);
+      setReportWeek(safeWeek);
+      setShowLoginScreen(Boolean(st.showLogin) && !isLoggedInRef.current);
 
-    setIsMobileMenuOpen(st.overlay === 'menu');
-    if (st.overlay !== 'form') setIsFormOpen(false);
-    if (st.overlay !== 'categoryForm') setIsCategoryFormOpen(false);
-    if (st.overlay !== 'image') setIsImageModalOpen(false);
-    if (st.overlay !== 'notif') setIsNotifModalOpen(false);
-    if (st.overlay !== 'delete') setDeleteModal(prev => (prev.isOpen ? { ...prev, isOpen: false } : prev));
-    if (st.overlay !== 'overviewExpense') setOverviewExpenseCategory(null);
-    if (st.overlay !== 'overviewIncome') setOverviewIncomeCategory(null);
-  }, [getRootHistoryState]);
+      setIsMobileMenuOpen(st.overlay === 'menu');
+      if (st.overlay !== 'form') setIsFormOpen(false);
+      if (st.overlay !== 'categoryForm') setIsCategoryFormOpen(false);
+      if (st.overlay !== 'image') setIsImageModalOpen(false);
+      if (st.overlay !== 'notif') setIsNotifModalOpen(false);
+      if (st.overlay !== 'delete') setDeleteModal((prev) => (prev.isOpen ? { ...prev, isOpen: false } : prev));
+      if (st.overlay !== 'overviewExpense') setOverviewExpenseCategory(null);
+      if (st.overlay !== 'overviewIncome') setOverviewIncomeCategory(null);
+    },
+    [getRootHistoryState]
+  );
 
   useEffect(() => {
     if (!window.history.state?.__hwp) {
@@ -406,20 +453,15 @@ function App() {
     document.documentElement.classList.toggle('dark', isDarkMode);
     localStorage.setItem('theme', isDarkMode ? 'dark' : 'light');
     const meta = document.getElementById('theme-color-meta');
-    if (meta) meta.setAttribute('content', isDarkMode ? '#060A13' : '#F8FAFC');
+    if (meta) meta.setAttribute('content', isDarkMode ? '#131210' : '#F7F4EC');
   }, [isDarkMode]);
 
-  const fetchTransactions = () => {
-    return getTransactions().then(data => setTransactions(data));
-  };
-
-  const fetchCategories = () => {
-    return getCategories().then(data => setCategories(data));
-  };
+  const fetchTransactions = () => getTransactions().then((data) => setTransactions(data));
+  const fetchCategories = () => getCategories().then((data) => setCategories(data));
 
   useEffect(() => {
     const authCheck = checkAuth()
-      .then(data => {
+      .then((data) => {
         if (data.is_logged_in) {
           setIsLoggedIn(true);
           sessionStorage.setItem('isLoggedIn', 'true');
@@ -430,24 +472,26 @@ function App() {
       })
       .catch(() => console.error('Auth check failed'));
 
-    Promise.all([fetchTransactions(), fetchCategories(), authCheck])
-      .finally(() => setLoading(false));
+    Promise.all([fetchTransactions(), fetchCategories(), authCheck]).finally(() => setLoading(false));
 
-    // Register Service Worker + ขอสิทธิ์แจ้งเตือนอัตโนมัติ
     setupPWAWorker();
-    const timer = 'Notification' in window && Notification.permission === 'default'
-      ? setTimeout(() => requestNotificationPermission(), 3000)
-      : null;
-    return () => { if (timer) clearTimeout(timer); };
+    const timer =
+      'Notification' in window && Notification.permission === 'default'
+        ? setTimeout(() => requestNotificationPermission(), 3000)
+        : null;
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
   }, [setupPWAWorker, requestNotificationPermission]);
 
-  // ── เคลียร์ badge เมื่อผู้ใช้เปิดแอพ/โฟกัสที่หน้าต่าง ──
   useEffect(() => {
     const clearOnFocus = () => {
       setNotifCount(0);
       if ('clearAppBadge' in navigator) navigator.clearAppBadge().catch(() => {});
     };
-    const onVisibility = () => { if (!document.hidden) clearOnFocus(); };
+    const onVisibility = () => {
+      if (!document.hidden) clearOnFocus();
+    };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', clearOnFocus);
     return () => {
@@ -456,14 +500,12 @@ function App() {
     };
   }, []);
 
-  // ── Set initial lastId once transactions load ──
   useEffect(() => {
     if (lastIdRef.current === null && transactions.length > 0) {
-      lastIdRef.current = Math.max(...transactions.map(t => parseInt(t.id) || 0));
+      lastIdRef.current = Math.max(...transactions.map((t) => parseInt(t.id, 10) || 0));
     }
   }, [transactions]);
 
-  // ── Poll for new transactions every 30s ──
   useEffect(() => {
     let interval;
     const startPolling = () => {
@@ -472,27 +514,29 @@ function App() {
         try {
           const data = await getNewTransactions(lastIdRef.current);
           if (Array.isArray(data) && data.length > 0) {
-            const maxId = Math.max(...data.map(t => parseInt(t.id) || 0));
+            const maxId = Math.max(...data.map((t) => parseInt(t.id, 10) || 0));
             lastIdRef.current = maxId;
-            playAppNotificationSound();
-            const newCount = data.length;
-            setNotifCount(prev => {
-              const total = prev + newCount;
-              setUnreadBadge(total);
-              return total;
-            });
-            // ส่ง Web Notification เข้า notification bar มือถือ
-            const first = data[0];
-            const typeLabel = first.type === 'INCOME' ? 'รายรับใหม่' : 'รายจ่ายใหม่';
-            const amountLabel = `฿${Number(first.amount).toLocaleString('th-TH')}`;
-            sendWebNotification(
-              `HWP — ${typeLabel}${newCount > 1 ? ` (+${newCount} รายการ)` : ''}`,
-              `${first.description}: ${amountLabel}`
-            );
-            setToasts(prev => [
-              ...prev.slice(-4),
-              ...data.map(t => ({ ...t, id: `toast-${t.id}-${Date.now()}` }))
-            ]);
+            const notifSettings = getNotificationSettings();
+            if (notifSettings.enabled !== false) {
+              playAppNotificationSound();
+              const newCount = data.length;
+              setNotifCount((prev) => {
+                const total = prev + newCount;
+                setUnreadBadge(total);
+                return total;
+              });
+              const first = data[0];
+              const typeLabel = first.type === 'INCOME' ? 'รายรับใหม่' : 'รายจ่ายใหม่';
+              const amountLabel = `฿${Number(first.amount).toLocaleString('th-TH')}`;
+              sendWebNotification(
+                `HWP — ${typeLabel}${newCount > 1 ? ` (+${newCount} รายการ)` : ''}`,
+                `${first.description}: ${amountLabel}`
+              );
+              setToasts((prev) => [
+                ...prev.slice(-4),
+                ...data.map((t) => ({ ...t, id: `toast-${t.id}-${Date.now()}` })),
+              ]);
+            }
             fetchTransactions();
           }
         } catch (err) {
@@ -501,15 +545,18 @@ function App() {
       }, 30000);
     };
     const timeout = setTimeout(startPolling, 5000);
-    return () => { clearTimeout(timeout); clearInterval(interval); };
+    return () => {
+      clearTimeout(timeout);
+      clearInterval(interval);
+    };
   }, []);
 
   const handleOpenAddTransaction = () => {
-    setEditingId(null); 
+    setEditingId(null);
     setEditingBankDeposited(false);
     setDonationType('CASH');
     setFormData({ transaction_date: getLocalDateString(), type: 'EXPENSE', description: '', amount: '', note: '' });
-    setImagePreview(null); 
+    setImagePreview(null);
     setIsFormOpen(true);
     pushOverlay('form');
   };
@@ -518,14 +565,14 @@ function App() {
     setEditingId(tx.id);
     setEditingBankDeposited(isBankDeposited(tx));
     setDonationType(isInKindTransaction(tx) ? 'IN_KIND' : 'CASH');
-    setFormData({ 
-      transaction_date: tx.transaction_date, 
-      type: tx.type, 
-      description: tx.description, 
-      amount: tx.amount, 
-      note: cleanTransactionNote(tx.note) 
+    setFormData({
+      transaction_date: tx.transaction_date,
+      type: tx.type,
+      description: tx.description,
+      amount: tx.amount,
+      note: cleanTransactionNote(tx.note),
     });
-    setImagePreview(tx.image_url || null); 
+    setImagePreview(tx.image_url || null);
     setIsFormOpen(true);
     pushOverlay('form');
   };
@@ -533,10 +580,10 @@ function App() {
   const handleDeleteTransaction = (id) => {
     setDeleteModal({
       isOpen: true,
-      id: id,
+      id,
       type: 'TRANSACTION',
       title: 'ต้องการลบรายการนี้?',
-      message: 'การลบรายการนี้จะไม่สามารถกู้คืนได้ กรุณายืนยันการดำเนินการ'
+      message: 'การลบรายการนี้จะไม่สามารถกู้คืนได้ กรุณายืนยันการดำเนินการ',
     });
     pushOverlay('delete');
   };
@@ -546,14 +593,14 @@ function App() {
     setIsDeleting(true);
     const { id, type } = deleteModal;
     try {
-      closeOverlay('delete', () => setDeleteModal(prev => ({ ...prev, isOpen: false })));
+      closeOverlay('delete', () => setDeleteModal((prev) => ({ ...prev, isOpen: false })));
       if (type === 'TRANSACTION') {
         const res = await deleteTransaction(id);
         if (res.status === 'success') {
           fetchTransactions();
           showSuccess('ลบสำเร็จ', 'ข้อมูลรายการถูกลบเรียบร้อยแล้ว');
         } else {
-          alert(res.message || "เกิดข้อผิดพลาด");
+          alert(res.message || 'เกิดข้อผิดพลาด');
         }
       } else if (type === 'CATEGORY') {
         const res = await deleteCategory(id);
@@ -561,7 +608,7 @@ function App() {
           fetchCategories();
           showSuccess('ลบสำเร็จ', 'หมวดหมู่ถูกลบเรียบร้อยแล้ว');
         } else {
-          alert(res.message || "เกิดข้อผิดพลาด");
+          alert(res.message || 'เกิดข้อผิดพลาด');
         }
       }
     } finally {
@@ -575,12 +622,24 @@ function App() {
     const reader = new FileReader();
     reader.readAsDataURL(file);
     reader.onload = (event) => {
-      const img = new Image(); img.src = event.target.result;
+      const img = new Image();
+      img.src = event.target.result;
       img.onload = () => {
         const canvas = document.createElement('canvas');
-        const MAX = 600; let w = img.width, h = img.height;
-        if (w > h) { if (w > MAX) { h *= MAX / w; w = MAX; } } else { if (h > MAX) { w *= MAX / h; h = MAX; } }
-        canvas.width = w; canvas.height = h;
+        const MAX = 600;
+        let w = img.width;
+        let h = img.height;
+        if (w > h) {
+          if (w > MAX) {
+            h *= MAX / w;
+            w = MAX;
+          }
+        } else if (h > MAX) {
+          w *= MAX / h;
+          h = MAX;
+        }
+        canvas.width = w;
+        canvas.height = h;
         canvas.getContext('2d').drawImage(img, 0, 0, w, h);
         setImagePreview(canvas.toDataURL('image/jpeg', 0.6));
       };
@@ -595,57 +654,46 @@ function App() {
     try {
       const rawNote = cleanTransactionNote(formData.note);
       const isInKindPayload = formData.type === 'INCOME' && donationType === 'IN_KIND';
-      let finalNote = isInKindPayload
-        ? `[สิ่งของ/จ่ายให้] ${rawNote}`.trim()
-        : rawNote;
+      let finalNote = isInKindPayload ? `[สิ่งของ/จ่ายให้] ${rawNote}`.trim() : rawNote;
       if (isEdit && editingBankDeposited && !isInKindPayload) {
         finalNote = withBankDepositTag(finalNote, true);
       }
 
       const payload = { ...formData, note: finalNote, image_url: imagePreview };
-
-      let res;
-      if (isEdit) {
-        res = await updateTransaction(editingId, payload);
-      } else {
-        res = await addTransaction(payload);
-      }
+      const res = isEdit ? await updateTransaction(editingId, payload) : await addTransaction(payload);
 
       if (res.status === 'success') {
-        // อัปเดต lastIdRef ทันทีเพื่อป้องกัน polling แจ้งเตือนซ้ำให้คนที่เพิ่งบันทึกเอง
         if (!isEdit && Array.isArray(res.data) && res.data.length > 0) {
-          const insertedMaxId = Math.max(...res.data.map(r => parseInt(r.id) || 0));
+          const insertedMaxId = Math.max(...res.data.map((r) => parseInt(r.id, 10) || 0));
           if (insertedMaxId > (lastIdRef.current || 0)) {
             lastIdRef.current = insertedMaxId;
           }
         }
         fetchTransactions();
         closeOverlay('form', () => setIsFormOpen(false));
-        showSuccess(isEdit ? 'แก้ไขสำเร็จ' : 'เพิ่มสำเร็จ', isEdit ? 'ข้อมูลรายการถูกอัปเดตเรียบร้อยแล้ว' : 'สร้างรายการใหม่เรียบร้อยแล้ว');
-        
-        // ส่งการแจ้งเตือนอัตโนมัติเข้า LINE (ทุกรายการพร้อมแนบรูปสลิป)
+        showSuccess(
+          isEdit ? 'แก้ไขสำเร็จ' : 'บันทึกสำเร็จ',
+          isEdit ? 'อัปเดตข้อมูลรายการเรียบร้อยแล้ว' : 'เพิ่มรายการใหม่เรียบร้อยแล้ว'
+        );
+
         sendTransactionNotification(payload, isEdit ? 'UPDATE' : 'ADD');
 
-        // ส่ง Web Notification เข้า notification bar มือถือ
         if (!isEdit) {
           const typeLabel = formData.type === 'INCOME' ? 'บันทึกรายรับ' : 'บันทึกรายจ่าย';
           const amountLabel = `฿${fmt(formData.amount)}`;
-          sendWebNotification(
-            `HWP — ${typeLabel}สำเร็จ`,
-            `${formData.description}: ${amountLabel}`
-          );
-          setNotifCount(prev => {
+          sendWebNotification(`HWP — ${typeLabel}สำเร็จ`, `${formData.description}: ${amountLabel}`);
+          setNotifCount((prev) => {
             const total = prev + 1;
             setUnreadBadge(total);
             return total;
           });
         }
       } else {
-        alert("ไม่สามารถบันทึกได้: " + (res.message || JSON.stringify(res)));
+        alert('ไม่สามารถบันทึกได้: ' + (res.message || JSON.stringify(res)));
       }
     } catch (err) {
       console.error(err);
-      alert("เซิร์ฟเวอร์มีปัญหา กรุณาลองใหม่");
+      alert('เซิร์ฟเวอร์มีปัญหา กรุณาลองใหม่');
     } finally {
       setIsSubmittingTx(false);
     }
@@ -667,22 +715,31 @@ function App() {
           : `ย้าย ${label} (${res.updatedCount} รายการ) กลับเป็นยังไม่ได้เข้าธนาคารแล้ว`
       );
       return true;
-    } else {
-      alert('ไม่สามารถอัปเดตสถานะธนาคารได้: ' + (res.message || 'กรุณาลองใหม่อีกครั้ง'));
-      fetchTransactions();
-      return false;
     }
+    alert('ไม่สามารถอัปเดตสถานะธนาคารได้: ' + (res.message || 'กรุณาลองใหม่อีกครั้ง'));
+    fetchTransactions();
+    return false;
   };
 
-  const handleOpenAddCategory = () => { setCategoryFormData({ id: null, name: '', type: 'EXPENSE', color: CATEGORY_COLORS[11] }); setIsCategoryFormOpen(true); pushOverlay('categoryForm'); };
-  const handleOpenEditCategory = (cat) => { setCategoryFormData(cat); setIsCategoryFormOpen(true); pushOverlay('categoryForm'); };
+  const handleOpenAddCategory = () => {
+    setCategoryFormData({ id: null, name: '', type: 'EXPENSE', color: CATEGORY_COLORS[11] });
+    setIsCategoryFormOpen(true);
+    pushOverlay('categoryForm');
+  };
+
+  const handleOpenEditCategory = (cat) => {
+    setCategoryFormData(cat);
+    setIsCategoryFormOpen(true);
+    pushOverlay('categoryForm');
+  };
+
   const handleDeleteCategory = (id) => {
     setDeleteModal({
       isOpen: true,
-      id: id,
+      id,
       type: 'CATEGORY',
       title: 'ต้องการลบหมวดหมู่นี้?',
-      message: 'การลบหมวดหมู่จะไม่สามารถกู้คืนได้ กรุณายืนยันการดำเนินการ'
+      message: 'การลบหมวดหมู่จะไม่สามารถกู้คืนได้ กรุณายืนยันการดำเนินการ',
     });
     pushOverlay('delete');
   };
@@ -699,252 +756,309 @@ function App() {
     const payload = { ...categoryFormData, name: trimmedName };
     setIsSubmittingCat(true);
     try {
-      let res;
-      if (isEdit) {
-        res = await updateCategory(categoryFormData.id, payload);
-      } else {
-        res = await addCategory(payload);
-      }
-
+      const res = isEdit ? await updateCategory(categoryFormData.id, payload) : await addCategory(payload);
       if (res.status === 'success') {
         fetchCategories();
         closeOverlay('categoryForm', () => setIsCategoryFormOpen(false));
-        showSuccess(isEdit ? 'แก้ไขสำเร็จ' : 'เพิ่มสำเร็จ', `หมวดหมู่ "${trimmedName}" ${isEdit ? 'ถูกแก้ไขเรียบร้อยแล้ว' : 'ถูกสร้างเรียบร้อยแล้ว'}`);
+        showSuccess(
+          isEdit ? 'แก้ไขสำเร็จ' : 'เพิ่มสำเร็จ',
+          `หมวดหมู่ "${trimmedName}" ${isEdit ? 'ถูกแก้ไขเรียบร้อยแล้ว' : 'ถูกสร้างเรียบร้อยแล้ว'}`
+        );
       } else {
         alert(res.message);
       }
     } catch (err) {
       console.error(err);
-      alert("บันทึกไม่สำเร็จ");
+      alert('บันทึกไม่สำเร็จ');
     } finally {
       setIsSubmittingCat(false);
     }
   };
 
+  const handleLogout = async () => {
+    await logout();
+    isLoggedInRef.current = false;
+    setIsLoggedIn(false);
+    setActiveMenu('overview');
+    setReportMonthDetail(null);
+    setReportWeek('all');
+    setIsMobileMenuOpen(false);
+    window.history.replaceState(getRootHistoryState(), '');
+  };
+
   const fmt = (n) => {
     const val = round2(n);
     const hasFraction = Math.abs(val % 1) > 0;
-    return val.toLocaleString('th-TH', hasFraction ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 });
+    return val.toLocaleString(
+      'th-TH',
+      hasFraction ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 }
+    );
   };
+
   const formatThaiDate = (d) => {
     if (!d) return '-';
     const parts = String(d).split('-');
-    const dateObj = parts.length === 3
-      ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
-      : new Date(d);
+    const dateObj =
+      parts.length === 3 ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])) : new Date(d);
     return Number.isNaN(dateObj.getTime())
       ? '-'
       : dateObj.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
   };
 
-  if (loading) return (
-    <div className={`h-screen ${isDarkMode ? 'bg-[#060A13] text-white' : 'bg-slate-50 text-slate-800'} flex flex-col items-center justify-center gap-6 overflow-hidden relative select-none transition-colors duration-500`}>
-      {/* Background grid for light mode */}
-      {!isDarkMode && (
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:64px_64px] pointer-events-none" />
-      )}
+  const menuItems = [
+    { id: 'overview', icon: LayoutDashboard, label: 'ภาพรวม', shortLabel: 'ภาพรวม' },
+    ...(isLoggedIn
+      ? [
+          { id: 'record', icon: ArrowLeftRight, label: 'บันทึกการเงิน', shortLabel: 'บันทึก' },
+          { id: 'categories', icon: Tags, label: 'ประเภทรายการ', shortLabel: 'หมวดหมู่' },
+        ]
+      : []),
+    { id: 'reports', icon: PieChartIcon, label: 'รายงานการเงิน', shortLabel: 'รายงาน' },
+  ];
 
-      {/* Ambient background aura */}
-      <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] rounded-full ${isDarkMode ? 'bg-blue-600/10 blur-[140px]' : 'bg-gradient-to-r from-blue-400/15 via-purple-400/15 to-indigo-400/15 blur-[120px]'} pointer-events-none`} />
-
-      {/* Logo with smooth pulse */}
-      <div className="relative flex items-center justify-center mb-6 sm:mb-8">
-        <div className={`absolute inset-0 rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 ${isDarkMode ? 'opacity-25' : 'opacity-20'} blur-[40px]`} />
-        <div className="w-48 h-48 sm:w-56 sm:h-56 md:w-64 md:h-64 lg:w-72 lg:h-72 relative z-10 flex items-center justify-center">
-          <img
-            src="/logo.png?v=7"
-            alt="Logo"
-            className={`w-full h-full object-contain ${isDarkMode ? 'drop-shadow-[0_0_25px_rgba(99,102,241,0.5)]' : 'drop-shadow-[0_10px_30px_rgba(99,102,241,0.25)]'} transition-transform duration-700 hover:scale-105`}
-          />
+  // ================= Loading Screen =================
+  if (loading) {
+    return (
+      <div className="h-screen bg-[#F7F4EC] dark:bg-[#131210] flex flex-col items-center justify-center gap-6 px-6 select-none">
+        <div className="relative w-44 h-44 rounded-full overflow-hidden border-2 border-[#e5c16c] shadow-[0_0_34px_rgba(216,177,94,0.48)] flex items-center justify-center shrink-0">
+          <img src="/logo.png?v=7" alt="Logo" className="w-full h-full object-cover scale-[1.04]" />
+        </div>
+        <div className="text-center">
+          <h1 className="font-display text-xl sm:text-2xl font-bold tracking-wider text-gold uppercase">
+            The House of Worship
+          </h1>
+          <p className="font-display text-sm tracking-[0.2em] text-[#9b7631] dark:text-[#d8b15e] mt-1 uppercase">
+            and Pray
+          </p>
+        </div>
+        <div className="gold-progress-track w-44 h-2 rounded-full p-0.5 overflow-hidden">
+          <div className="gold-progress-fill h-full w-2/3 rounded-full animate-pulse" />
         </div>
       </div>
+    );
+  }
 
-      {/* Church title */}
-      <div className={`font-black text-transparent bg-clip-text ${isDarkMode ? 'bg-gradient-to-r from-blue-400 via-indigo-400 to-purple-400' : 'bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600'} flex flex-col items-center text-center`}>
-        <span className="text-sm md:text-base leading-[1.6em] tracking-[0.25em] uppercase">The House of Worship</span>
-        <span className="text-base md:text-lg leading-[1.2em] tracking-[0.18em] mt-0.5 uppercase">and Pray</span>
-      </div>
+  // ================= Login Screen =================
+  if (!isLoggedIn && showLoginScreen) {
+    return (
+      <Login
+        onLogin={() => {
+          sessionStorage.setItem('isLoggedIn', 'true');
+          isLoggedInRef.current = true;
+          setIsLoggedIn(true);
+          setShowLoginScreen(false);
+          const cur = readHistoryState();
+          if (cur.showLogin && cur.depth > 0) {
+            window.history.back();
+          } else {
+            window.history.replaceState({ ...cur, showLogin: false, overlay: null }, '');
+          }
+          if ('Notification' in window && Notification.permission !== 'granted' && Notification.permission !== 'denied') {
+            setTimeout(() => requestNotificationPermission(), 500);
+          }
+        }}
+        onBack={handleCloseLogin}
+      />
+    );
+  }
 
-      {/* Smooth Loading Indicator */}
-      <div className="flex flex-col items-center gap-3 mt-2">
-        <div className={`w-48 h-1.5 ${isDarkMode ? 'bg-white/5 border-white/10' : 'bg-slate-200/90 border-slate-300/60 shadow-inner'} rounded-full overflow-hidden border relative`}>
-          <div className="absolute inset-y-0 left-0 w-full bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 rounded-full" />
-        </div>
-        <p className="text-[11px] tracking-[0.2em] uppercase text-slate-500 font-bold">กำลังโหลดระบบ...</p>
-      </div>
-    </div>
-  );
-  if (!isLoggedIn && showLoginScreen) return <Login onLogin={() => { 
-    sessionStorage.setItem('isLoggedIn', 'true');
-    isLoggedInRef.current = true;
-    setIsLoggedIn(true); 
-    setShowLoginScreen(false);
-    const cur = readHistoryState();
-    if (cur.showLogin && cur.depth > 0) {
-      window.history.back();
-    } else {
-      window.history.replaceState({ ...cur, showLogin: false, overlay: null }, '');
-    }
-    if ('Notification' in window && Notification.permission !== 'granted' && Notification.permission !== 'denied') {
-      setTimeout(() => requestNotificationPermission(), 500);
-    }
-  }} onBack={handleCloseLogin} />;
-
+  // ================= Main App Shell =================
   return (
-    <div className="h-screen bg-slate-50 dark:bg-[#060A13] text-slate-800 dark:text-white font-sans flex overflow-hidden relative">
-
-      {/* Background & Aura Effects */}
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#8080801a_1px,transparent_1px),linear-gradient(to_bottom,#8080801a_1px,transparent_1px)] bg-[size:64px_64px] pointer-events-none"></div>
-      <div className="fixed top-[-10%] left-[-5%] w-[500px] h-[500px] rounded-full bg-blue-500/5 dark:bg-blue-600/10 blur-[180px] pointer-events-none"></div>
-      <div className="fixed bottom-[-10%] right-[-5%] w-[500px] h-[500px] rounded-full bg-purple-500/5 dark:bg-purple-600/10 blur-[180px] pointer-events-none"></div>
-
-      {/* Sidebar ล็อกติดหน้าจอ (Hi-Tech Version) & Mobile Drawer */}
+    <div className="h-screen flex overflow-hidden relative">
+      {/* Mobile Drawer Backdrop */}
       {isMobileMenuOpen && (
         <div
-          className="lg:hidden fixed inset-0 bg-slate-900/40 dark:bg-black/40 backdrop-blur-sm z-[50] animate-fade-in"
+          className="lg:hidden fixed inset-0 bg-[#040812]/65 backdrop-blur-sm z-[50] animate-fade-in"
           onClick={handleCloseMobileMenu}
         />
       )}
-      <aside className={`w-72 h-full border-r border-slate-200/50 dark:border-white/5 bg-slate-50/95 dark:bg-[#030610]/95 backdrop-blur-2xl flex flex-col justify-between shrink-0 z-[55] lg:z-20 shadow-[10px_0_30px_-10px_rgba(0,0,0,0.1)] fixed lg:relative transition-transform duration-300 ease-in-out ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'} left-0 overflow-y-auto custom-scrollbar`}>
-        <div>
-          <div className="p-8 border-b border-slate-200/50 dark:border-white/5 flex flex-col items-center relative overflow-hidden group">
-            <div className="absolute top-0 left-0 w-full h-32 bg-gradient-to-b from-blue-500/10 dark:from-blue-600/10 to-transparent pointer-events-none opacity-50 group-hover:opacity-100 transition-opacity duration-700"></div>
 
-            <div className="relative mb-5 transition-transform duration-700 z-10 flex justify-center items-center group-hover:-translate-y-1">
-              <div className="absolute inset-0 rounded-full bg-gradient-to-r from-blue-600 via-purple-600 to-blue-600 opacity-40 blur-[20px] group-hover:opacity-70 group-hover:blur-[25px] transition-all duration-700"></div>
-              <div className="w-32 h-32 xl:w-36 xl:h-36 relative z-10">
-                <img src="/logo.png?v=7" alt="Logo" className="w-full h-full object-contain drop-shadow-[0_0_15px_rgba(255,255,255,0.1)] transform group-hover:scale-105 group-hover:rotate-2 transition-all duration-500" />
-              </div>
+      {/* Ornate Cathedral Sidebar */}
+      <aside
+        className={`cathedral-sidebar w-64 h-full flex flex-col justify-between shrink-0 z-[55] lg:z-20 fixed lg:relative left-0 transition-transform duration-200 ease-out ${
+          isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        } overflow-y-auto custom-scrollbar`}
+      >
+        <div>
+          {/* Clean Luxury Crest Branding with Radiant Sunburst Halo & Overlapping Ribbon */}
+          <div className="relative overflow-hidden px-5 pt-7 pb-5 flex flex-col items-center text-center">
+            {/* Soft warm sunburst glow + delicate golden rays behind crest */}
+            <div
+              aria-hidden="true"
+              className="sidebar-crest-halo pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 w-60 h-60 rounded-full"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 w-52 h-52 rounded-full bg-[radial-gradient(circle,rgba(242,202,108,0.42)_0%,rgba(232,190,94,0.12)_46%,transparent_72%)] dark:bg-[radial-gradient(circle,rgba(242,202,108,0.34)_0%,rgba(218,176,84,0.1)_48%,transparent_72%)]"
+            />
+
+            <button
+              type="button"
+              onClick={handleCloseMobileMenu}
+              className="lg:hidden btn-ghost absolute top-3 right-3 p-1.5 z-20"
+              aria-label="ปิดเมนู"
+            >
+              <X size={16} />
+            </button>
+
+            <div className="relative z-10 w-36 h-36 rounded-full overflow-hidden border-2 border-[#e6c36f] shadow-[0_0_28px_rgba(220,178,88,0.45)] flex items-center justify-center shrink-0">
+              <img
+                src="/logo.png?v=7"
+                alt="Logo"
+                className="w-full h-full object-cover scale-[1.04]"
+              />
             </div>
 
-            <h1 className="text-center font-black uppercase relative z-10 w-full px-2 text-transparent bg-clip-text bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-600 dark:from-blue-400 dark:via-indigo-400 dark:to-purple-500 drop-shadow-sm flex flex-col items-center group-hover:drop-shadow-[0_0_10px_rgba(168,85,247,0.4)] transition-all duration-500">
-              <span className="text-[10px] leading-[1.6em] tracking-[0.2em]">The House of Worship</span>
-              <span className="text-[14px] leading-[1.2em] tracking-[0.15em] mt-0.5">and Pray</span>
+            <h1 className="relative z-20 mt-3 font-display text-[15px] font-bold leading-snug tracking-wider text-gold uppercase">
+              The House of
+              <span className="block text-[13px] tracking-[0.12em] mt-0.5">Worship and Pray</span>
             </h1>
+
+            <p className="relative z-10 mt-2 text-[9px] font-semibold uppercase tracking-[0.26em] text-[#8f6c28] dark:text-[#d8b15e]">
+              Church Accounting
+            </p>
           </div>
 
-          <div className="p-5 space-y-3">
-            {[
-              { id: 'overview', icon: LayoutDashboard, label: 'ภาพรวม' },
-              ...(isLoggedIn ? [
-                { id: 'record', icon: ArrowLeftRight, label: 'บันทึกการเงิน' },
-                { id: 'categories', icon: Tags, label: 'ประเภทรายการ' }
-              ] : []),
-              { id: 'reports', icon: PieChartIcon, label: 'รายงานการเงิน' }
-            ].map(menu => {
+          <GoldDivider className="px-5 mb-3" />
+
+          {/* Clean Sleek Primary Nav with miniature right-hand gold art icons */}
+          <nav className="px-3.5 space-y-1">
+            {menuItems.map((menu) => {
               const isActive = activeMenu === menu.id;
               const Icon = menu.icon;
+              const ArtIcon =
+                menu.id === 'record'
+                  ? NavQuillIcon
+                  : menu.id === 'categories'
+                    ? NavShieldIcon
+                    : menu.id === 'reports'
+                      ? NavScrollIcon
+                      : null;
               return (
                 <button
                   key={menu.id}
+                  type="button"
                   onClick={() => navigateMenu(menu.id)}
-                  className={`group relative w-full flex items-center space-x-4 px-5 py-3.5 rounded-[18px] transition-all duration-500 overflow-hidden font-black tracking-[0.15em] text-[11px] uppercase ${isActive ? 'text-blue-600 dark:text-white border border-blue-500/40 dark:border-blue-500/30 shadow-[0_5px_20px_-5px_rgba(59,130,246,0.2)] bg-blue-50/80 dark:bg-blue-900/10' : 'text-slate-500 dark:text-[#64748B] hover:text-slate-800 dark:hover:text-white border border-transparent hover:border-slate-200/50 dark:hover:border-white/10 hover:bg-slate-100/50 dark:hover:bg-white/[0.03]'}`}
+                  className={`w-full flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-150 cursor-pointer ${
+                    isActive
+                      ? 'nav-ribbon-active'
+                      : 'border border-transparent text-[#4d4332] dark:text-[#ded5c2] hover:bg-[#d8b15e]/10 hover:text-[#1E1B16] dark:hover:text-[#FFF6DE]'
+                  }`}
                 >
-                  {/* Indicator Edge Rail */}
-                  {isActive && (
-                    <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1.5 h-3/4 bg-blue-500 dark:bg-blue-400 shadow-[0_0_15px_rgba(59,130,246,0.8)] rounded-r-full z-10 transition-all duration-500"></div>
-                  )}
-
-                  {/* Glass Background Slide */}
-                  {!isActive && (
-                    <div className="absolute inset-0 bg-white/50 dark:bg-white/5 translate-x-[-100%] group-hover:translate-x-0 transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] z-0"></div>
-                  )}
-
-                  {/* Icon Container Plate */}
-                  <div className={`relative z-10 flex items-center justify-center p-2.5 rounded-[12px] transition-all duration-500 ${isActive ? 'bg-blue-100 dark:bg-blue-500/20 shadow-inner' : 'bg-transparent group-hover:bg-slate-200/60 dark:group-hover:bg-white/10'}`}>
-                    <Icon size={18} className={`transition-all duration-500 ${isActive ? 'text-blue-600 dark:text-blue-400 drop-shadow-[0_0_8px_rgba(59,130,246,0.4)] scale-110' : 'group-hover:scale-110 group-hover:rotate-[8deg] group-hover:text-blue-600 dark:group-hover:text-blue-400'}`} />
-                  </div>
-
-                  <span className={`relative z-10 translate-y-[1px] transition-colors duration-500 ${isActive ? 'text-blue-700 dark:text-white' : ''}`}>{menu.label}</span>
+                  <span className="flex items-center gap-3 min-w-0">
+                    <Icon
+                      size={16}
+                      strokeWidth={1.8}
+                      className={isActive ? 'text-[#9e701e] dark:text-[#F4D688] shrink-0' : 'text-[#b08d47] dark:text-[#d8b15e] shrink-0'}
+                    />
+                    <span className="truncate">{menu.label}</span>
+                  </span>
+                  {ArtIcon && <ArtIcon size={17} className={isActive ? 'opacity-100' : 'opacity-85'} />}
                 </button>
               );
             })}
-          </div>
+          </nav>
         </div>
 
-        <div className="p-6 space-y-4 border-t border-slate-200/50 dark:border-white/5 bg-gradient-to-b from-transparent to-slate-100/50 dark:to-[#060A13]/80 backdrop-blur-md">
-          <button
-            onClick={() => setIsDarkMode(!isDarkMode)}
-            className="group relative w-full flex items-center space-x-4 px-5 py-4 rounded-[18px] bg-slate-50/80 dark:bg-[#0A101D]/80 border border-slate-200/80 dark:border-white/5 text-slate-600 dark:text-slate-400 font-black overflow-hidden transition-all duration-500 hover:border-blue-400/50 dark:hover:border-blue-500/30 hover:shadow-[0_0_20px_rgba(59,130,246,0.15)] hover:bg-white dark:hover:bg-[#0F172A]"
-          >
-            <div className="absolute inset-0 bg-gradient-to-b from-blue-500/0 to-blue-500/5 dark:to-blue-500/10 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-            <div className="relative z-10 flex items-center justify-center p-2 rounded-[12px] bg-transparent group-hover:bg-blue-50 dark:group-hover:bg-blue-500/20 transition-all duration-500">
-              <div className={`transition-transform duration-700 ${isDarkMode ? 'rotate-[360deg]' : 'rotate-0'}`}>
-                {isDarkMode ? <Sun size={18} className="text-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.8)]" /> : <Moon size={18} className="text-blue-600 drop-shadow-[0_0_8px_rgba(59,130,246,0.6)]" />}
-              </div>
-            </div>
-            <span className="relative z-10 text-[10px] uppercase tracking-[0.2em] group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors translate-y-[1px]">{isDarkMode ? 'Light Mode' : 'Dark Mode'}</span>
-          </button>
+        {/* Footer Controls */}
+        <div className="p-3.5 space-y-2.5">
+          <GoldDivider className="px-1 mb-1.5" />
 
-
-
-
-
-          {isLoggedIn && (
+          <div className="flex items-center gap-2">
             <button
-              onClick={handleOpenNotifModal}
-              className="group relative w-full flex items-center space-x-4 px-5 py-4 rounded-[18px] bg-slate-50/80 dark:bg-[#0A101D]/80 border border-slate-200/80 dark:border-white/5 text-slate-600 dark:text-slate-400 font-black overflow-hidden transition-all duration-500 hover:border-emerald-400/50 dark:hover:border-emerald-500/30 hover:shadow-[0_0_20px_rgba(16,185,129,0.15)] hover:bg-white dark:hover:bg-[#0F172A]"
+              type="button"
+              onClick={() => setIsDarkMode(!isDarkMode)}
+              className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium border border-[#d2b26c]/45 dark:border-[#d8b15e]/32 bg-white/55 dark:bg-white/[0.03] text-[#5c513d] dark:text-[#e6dcc0] hover:bg-[#d8b15e]/12 transition-colors cursor-pointer"
             >
-              <div className="absolute inset-0 bg-gradient-to-b from-emerald-500/0 to-emerald-500/5 dark:to-emerald-500/10 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-              <div className="relative z-10 flex items-center justify-center p-2 rounded-[12px] bg-transparent group-hover:bg-emerald-50 dark:group-hover:bg-emerald-500/20 transition-all duration-500">
-                <Bell size={18} className="text-emerald-500 group-hover:scale-110 transition-transform duration-500" />
-              </div>
-              <span className="relative z-10 text-[10px] uppercase tracking-[0.2em] group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors translate-y-[1px]">แจ้งเตือน LINE</span>
+              {isDarkMode ? (
+                <Sun size={15} strokeWidth={1.75} className="text-[#f2d68d]" />
+              ) : (
+                <Moon size={15} strokeWidth={1.75} className="text-[#8c6422]" />
+              )}
+              <span>{isDarkMode ? 'โหมดสว่าง' : 'โหมดมืด'}</span>
             </button>
-          )}
 
-          {!isLoggedIn ? (
+            {isLoggedIn && (
+              <button
+                type="button"
+                onClick={handleOpenNotifModal}
+                className="w-9 h-9 rounded-xl flex items-center justify-center bg-emerald-500/16 border border-emerald-500/45 text-emerald-600 dark:text-[#34D399] hover:bg-emerald-500/24 transition-colors cursor-pointer shrink-0"
+                title="แจ้งเตือน LINE"
+                aria-label="แจ้งเตือน LINE"
+              >
+                <Bell size={16} strokeWidth={1.85} />
+              </button>
+            )}
+
+            {isLoggedIn && (
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-9 h-9 rounded-xl flex items-center justify-center bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-[#FF9595] hover:bg-rose-500/18 transition-colors cursor-pointer shrink-0"
+                title="ออกจากระบบ"
+                aria-label="ออกจากระบบ"
+              >
+                <LogOut size={16} strokeWidth={1.85} />
+              </button>
+            )}
+          </div>
+
+          {!isLoggedIn && (
             <button
+              type="button"
               onClick={handleOpenLogin}
-              className="group relative w-full flex items-center space-x-4 px-5 py-4 rounded-[18px] bg-slate-50/80 dark:bg-[#0A101D]/80 border border-slate-200/80 dark:border-white/5 text-slate-600 dark:text-slate-400 font-black overflow-hidden transition-all duration-500 hover:border-blue-400/50 dark:hover:border-blue-500/30 hover:shadow-[0_0_20px_rgba(59,130,246,0.15)] hover:bg-white dark:hover:bg-[#0F172A]"
+              className="w-full btn-secondary px-3.5 py-2.5 text-[13px] flex items-center justify-between gap-2 rounded-xl"
             >
-              <div className="absolute inset-0 bg-gradient-to-b from-blue-500/0 to-blue-500/5 dark:to-blue-500/10 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-              <div className="relative z-10 flex items-center justify-center p-2 rounded-[12px] bg-transparent group-hover:bg-blue-50 dark:group-hover:bg-blue-500/20 transition-all duration-500">
-                <Lock size={18} className="group-hover:-translate-y-1 group-hover:scale-110 transition-transform duration-500" />
-              </div>
-              <span className="relative z-10 text-[10px] uppercase tracking-[0.2em] group-hover:text-blue-700 dark:group-hover:text-blue-400 transition-colors translate-y-[1px]">สำหรับเจ้าหน้าที่</span>
-            </button>
-          ) : (
-            <button
-              onClick={async () => { 
-                await logout();
-                setIsLoggedIn(false); 
-                setActiveMenu('overview');
-                setReportMonthDetail(null);
-                setReportWeek('all');
-                setIsMobileMenuOpen(false);
-                window.history.replaceState(getRootHistoryState(), '');
-              }}
-              className="group relative w-full flex items-center space-x-4 px-5 py-4 rounded-[18px] bg-slate-50/80 dark:bg-[#0A101D]/80 border border-slate-200/80 dark:border-white/5 text-slate-600 dark:text-slate-400 font-black overflow-hidden transition-all duration-500 hover:border-rose-400/50 dark:hover:border-rose-500/30 hover:shadow-[0_0_20px_rgba(244,63,94,0.15)] hover:bg-white dark:hover:bg-[#0F172A]"
-            >
-              <div className="absolute inset-0 bg-gradient-to-b from-rose-500/0 to-rose-500/5 dark:to-rose-500/10 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
-              <div className="relative z-10 flex items-center justify-center p-2 rounded-[12px] bg-transparent group-hover:bg-rose-50 dark:group-hover:bg-rose-500/20 transition-all duration-500">
-                <LogOut size={18} className="group-hover:-translate-x-1 group-hover:scale-110 transition-transform duration-500" />
-              </div>
-              <span className="relative z-10 text-[10px] uppercase tracking-[0.2em] group-hover:text-rose-600 dark:group-hover:text-rose-400 transition-colors translate-y-[1px]">ออกจากระบบ</span>
+              <span className="flex items-center gap-2.5">
+                <RoyalCrown width={24} height={15} className="shrink-0" />
+                <span className="font-medium">สำหรับเจ้าหน้าที่</span>
+              </span>
+              <span className="w-6 h-6 rounded-full bg-[#d8b15e]/18 border border-[#d2b26c]/60 flex items-center justify-center shrink-0">
+                <Lock size={12} strokeWidth={2} className="text-[#9a6e1e] dark:text-[#f2d68d]" />
+              </span>
             </button>
           )}
         </div>
       </aside>
 
       {/* Mobile Top Header */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 h-16 bg-slate-50/90 dark:bg-[#030610]/90 backdrop-blur-xl border-b border-slate-200/50 dark:border-white/5 z-[40] flex items-center justify-between px-4 shadow-sm">
-        <div className="flex items-center">
-          <button onClick={handleOpenMobileMenu} className="p-2 -ml-2 text-slate-600 dark:text-slate-300 hover:text-blue-500">
-            <Menu size={24} />
-          </button>
-          <img src="/logo.png?v=7" alt="Logo" className="w-8 h-8 object-contain ml-2 shrink-0 drop-shadow-[0_0_8px_rgba(255,255,255,0.2)]" />
-          <span className="ml-2 text-[10px] sm:text-[11px] uppercase font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-blue-500 via-purple-500 to-indigo-600 dark:from-blue-400 dark:via-purple-400 dark:to-indigo-500 whitespace-nowrap">The House of Worship and Pray</span>
+      <header className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-[#F7F4EC]/94 dark:bg-[#131210]/94 backdrop-blur-md border-b border-[#cca652]/40 dark:border-[#d8b15e]/35 z-[40] flex items-center justify-between px-4">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="relative w-8 h-8 rounded-full overflow-hidden border border-[#e5c16c] flex items-center justify-center shrink-0">
+            <img src="/logo.png?v=7" alt="Logo" className="w-full h-full object-cover scale-[1.04]" />
+          </div>
+          <span className="font-display text-sm font-bold tracking-wider text-gold uppercase truncate">
+            HWP Accounting
+          </span>
         </div>
-        {isLoggedIn && (
-          <button onClick={handleOpenNotifModal} className="p-2 text-emerald-500 hover:scale-110 transition-transform">
-            <Bell size={20} />
+
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsDarkMode(!isDarkMode)}
+            className="btn-ghost p-2"
+            aria-label="สลับโหมดสี"
+          >
+            {isDarkMode ? <Sun size={17} strokeWidth={1.75} className="text-[#f2d68d]" /> : <Moon size={17} strokeWidth={1.75} />}
           </button>
-        )}
-      </div>
+          {isLoggedIn && (
+            <button
+              type="button"
+              onClick={handleOpenNotifModal}
+              className="btn-ghost p-2"
+              aria-label="แจ้งเตือน LINE"
+            >
+              <Bell size={17} strokeWidth={1.75} className="text-emerald-500" />
+            </button>
+          )}
+        </div>
+      </header>
 
       {/* Main Content */}
-      <main ref={mainRef} className="flex-1 h-full overflow-y-auto p-4 lg:p-8 pt-20 lg:pt-8 pb-8 lg:pb-8 relative z-10 custom-scrollbar w-full">
+      <main
+        ref={mainRef}
+        className="flex-1 h-full overflow-y-auto px-4 sm:px-6 lg:px-8 pt-20 lg:pt-8 pb-24 lg:pb-12 custom-scrollbar w-full"
+      >
         {activeMenu === 'overview' && (
           <Overview
             transactions={transactions}
@@ -960,8 +1074,26 @@ function App() {
             setSelectedIncomeCategory={handleSelectOverviewIncomeCategory}
           />
         )}
-        {activeMenu === 'record' && <Record transactions={transactions} formatThaiDate={formatThaiDate} fmt={fmt} handleViewImage={handleOpenImageModal} handleOpenAddTransaction={handleOpenAddTransaction} handleOpenEditTransaction={handleOpenEditTransaction} handleDeleteTransaction={handleDeleteTransaction} />}
-        {activeMenu === 'categories' && <Categories categories={categories} transactions={transactions} handleOpenAddCategory={handleOpenAddCategory} handleOpenEditCategory={handleOpenEditCategory} handleDeleteCategory={handleDeleteCategory} />}
+        {activeMenu === 'record' && (
+          <Record
+            transactions={transactions}
+            formatThaiDate={formatThaiDate}
+            fmt={fmt}
+            handleViewImage={handleOpenImageModal}
+            handleOpenAddTransaction={handleOpenAddTransaction}
+            handleOpenEditTransaction={handleOpenEditTransaction}
+            handleDeleteTransaction={handleDeleteTransaction}
+          />
+        )}
+        {activeMenu === 'categories' && (
+          <Categories
+            categories={categories}
+            transactions={transactions}
+            handleOpenAddCategory={handleOpenAddCategory}
+            handleOpenEditCategory={handleOpenEditCategory}
+            handleDeleteCategory={handleDeleteCategory}
+          />
+        )}
         {activeMenu === 'reports' && (
           <Reports
             transactions={transactions}
@@ -981,289 +1113,423 @@ function App() {
         )}
       </main>
 
-      {/* Real-time Toast Notifications */}
+      {/* Mobile Bottom Navigation Bar */}
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-[40] bg-[#F7F4EC]/96 dark:bg-[#131210]/96 backdrop-blur-md border-t border-[#cca652]/40 dark:border-[#d8b15e]/35 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <div className="flex items-center justify-around">
+          {menuItems.map((menu) => {
+            const isActive = activeMenu === menu.id;
+            const Icon = menu.icon;
+            return (
+              <button
+                key={menu.id}
+                type="button"
+                onClick={() => navigateMenu(menu.id)}
+                className={`flex flex-col items-center justify-center gap-1 px-3 py-1.5 rounded-xl min-w-[56px] transition-all cursor-pointer ${
+                  isActive
+                    ? 'text-[#7a5415] dark:text-[#FFE39A] bg-[#d8b15e]/15 border border-[#d8b15e]/45'
+                    : 'text-[#8c7b59] dark:text-[#a89f85] border border-transparent'
+                }`}
+              >
+                <Icon size={18} strokeWidth={isActive ? 2.1 : 1.7} />
+                <span className="text-[10px] font-medium leading-none">{menu.shortLabel}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={handleOpenMobileMenu}
+            className="flex flex-col items-center justify-center gap-1 px-3 py-1.5 rounded-xl min-w-[56px] text-[#8c7b59] dark:text-[#a89f85] border border-transparent cursor-pointer"
+          >
+            <Menu size={18} strokeWidth={1.7} />
+            <span className="text-[10px] font-medium leading-none">เมนู</span>
+          </button>
+        </div>
+      </nav>
+
       <NotificationToast toasts={toasts} onDismiss={dismissToast} />
 
-      {/* 1. Modal บันทึกรายการ */}
+      {/* 1. Transaction Form Modal */}
       {isFormOpen && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/40 dark:bg-[#060A13]/80 backdrop-blur-xl animate-fade-in">
-          <div className="glass-panel w-[92vw] sm:w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh] rounded-[24px] md:rounded-[40px] shadow-[0_0_50px_rgba(0,0,0,0.2)] animate-fade-in-up">
-            <div className="flex justify-between items-center p-5 md:p-8 border-b border-slate-200/50 dark:border-white/10 shrink-0 bg-white/30 dark:bg-[#0F172A]/30">
-              <h3 className="text-xl md:text-2xl font-black text-slate-800 dark:text-white tracking-tight">{editingId ? 'แก้ไขรายการ' : 'เพิ่มรายการใหม่'}</h3>
-              <button onClick={() => closeOverlay('form', () => setIsFormOpen(false))} className="p-2 md:p-3 bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-transparent text-slate-500 dark:text-[#94A3B8] rounded-full hover:text-white hover:bg-slate-800 dark:hover:bg-[#334155] hover:rotate-90 transition-all shadow-sm"><X size={18} className="md:w-5 md:h-5" /></button>
-            </div>
-            <form onSubmit={handleSubmitTransaction} className="p-5 md:p-8 space-y-4 md:space-y-6 overflow-y-auto custom-scrollbar bg-white/40 dark:bg-transparent">
-              <div className="flex bg-white/70 dark:bg-[#0F172A]/80 border border-slate-200/50 dark:border-[#1E293B] rounded-[16px] md:rounded-2xl p-1 md:p-1.5 shadow-inner">
-                <button type="button" onClick={() => setFormData({ ...formData, type: 'INCOME', description: '' })} className={`flex-1 py-3 md:py-3.5 rounded-xl md:rounded-xl text-xs md:text-sm font-black tracking-widest uppercase transition-all duration-300 ${formData.type === 'INCOME' ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-[0_0_15px_rgba(16,185,129,0.4)]' : 'text-slate-500 dark:text-[#64748B] hover:text-emerald-500'}`}>รายรับ</button>
-                <button type="button" onClick={() => setFormData({ ...formData, type: 'EXPENSE', description: '' })} className={`flex-1 py-3 md:py-3.5 rounded-xl md:rounded-xl text-xs md:text-sm font-black tracking-widest uppercase transition-all duration-300 ${formData.type === 'EXPENSE' ? 'bg-gradient-to-r from-rose-500 to-rose-600 text-white shadow-[0_0_15px_rgba(244,63,94,0.4)]' : 'text-slate-500 dark:text-[#64748B] hover:text-rose-500'}`}>รายจ่าย</button>
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-[#040812]/75 backdrop-blur-sm animate-fade-in"
+          onClick={() => closeOverlay('form', () => setIsFormOpen(false))}
+        >
+          <div className="w-[94vw] sm:w-full max-w-lg animate-zoom-in" onClick={(e) => e.stopPropagation()}>
+            <OrnateFrame className="flex flex-col max-h-[90vh]" cornerSize={26}>
+              <div className="flex justify-between items-center px-6 py-5 border-b border-[#b68a38]/30 dark:border-[#d8b15e]/25 shrink-0">
+                <h3 className="font-serif text-xl font-bold text-gold tracking-tight">
+                  {editingId ? 'แก้ไขรายการ' : 'เพิ่มรายการใหม่'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => closeOverlay('form', () => setIsFormOpen(false))}
+                  className="btn-ghost p-2"
+                >
+                  <X size={18} />
+                </button>
               </div>
 
-              {formData.type === 'INCOME' && (
-                <div className="bg-white/60 dark:bg-[#060A13]/60 border border-slate-200/60 dark:border-white/10 rounded-[18px] p-2.5 shadow-sm space-y-2 animate-fade-in">
-                  <div className="flex items-center justify-between px-1">
-                    <span className="text-[10px] font-black text-slate-500 dark:text-[#94A3B8] uppercase tracking-wider">รูปแบบการถวาย / รายรับ</span>
-                    {donationType === 'IN_KIND' && (
-                      <span className="text-[10px] font-black text-purple-600 dark:text-purple-300 bg-purple-100 dark:bg-purple-950/70 border border-purple-300/50 dark:border-purple-800/50 px-2.5 py-0.5 rounded-full">
-                        ✨ ไม่รวมในยอดเงินสด
-                      </span>
-                    )}
+              <form onSubmit={handleSubmitTransaction} className="p-6 space-y-5 overflow-y-auto custom-scrollbar">
+                <div className="surface-inset grid grid-cols-2 p-1 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, type: 'INCOME', description: '' })}
+                    className={`py-2.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                      formData.type === 'INCOME'
+                        ? 'bg-emerald-700 text-[#fff8e6] border border-[#ebd089]/80'
+                        : 'text-[#6f5d3e] dark:text-[#c7bd9f]'
+                    }`}
+                  >
+                    รายรับ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, type: 'EXPENSE', description: '' })}
+                    className={`py-2.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                      formData.type === 'EXPENSE'
+                        ? 'bg-rose-800 text-[#fff8e6] border border-[#ebd089]/80'
+                        : 'text-[#6f5d3e] dark:text-[#c7bd9f]'
+                    }`}
+                  >
+                    รายจ่าย
+                  </button>
+                </div>
+
+                {formData.type === 'INCOME' && (
+                  <div className="surface-inset p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-medium text-[#5c4824] dark:text-[#e6d5a9]">รูปแบบรายรับ</span>
+                      {donationType === 'IN_KIND' && (
+                        <span className="text-[10px] font-medium text-purple-600 dark:text-purple-300">
+                          ไม่รวมในยอดเงินสด
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setDonationType('CASH')}
+                        className={`py-2 px-3 rounded-lg text-xs font-medium transition-all cursor-pointer border ${
+                          donationType === 'CASH'
+                            ? 'bg-emerald-700 text-[#fff8e6] border-[#ebd089]/80'
+                            : 'bg-transparent text-[#6f5d3e] dark:text-[#c7bd9f] border-[#b68a38]/35'
+                        }`}
+                      >
+                        เงินสด / โอน
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDonationType('IN_KIND')}
+                        className={`py-2 px-3 rounded-lg text-xs font-medium transition-all cursor-pointer border ${
+                          donationType === 'IN_KIND'
+                            ? 'bg-purple-700 text-[#fff8e6] border-[#ebd089]/80'
+                            : 'bg-transparent text-[#6f5d3e] dark:text-[#c7bd9f] border-[#b68a38]/35'
+                        }`}
+                      >
+                        สิ่งของ / จ่ายให้
+                      </button>
+                    </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setDonationType('CASH')}
-                      className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all duration-200 ${donationType === 'CASH' ? 'bg-emerald-500 text-white shadow-md shadow-emerald-500/20' : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}`}
+                )}
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-[#5c4824] dark:text-[#e6d5a9] block">
+                    {formData.type === 'INCOME' && donationType === 'IN_KIND'
+                      ? 'มูลค่าประเมินสิ่งของ / ยอดชำระให้ (บาท)'
+                      : 'จำนวนเงิน (บาท)'}
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    inputMode="decimal"
+                    value={formData.amount}
+                    onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+                    required
+                    placeholder="0.00"
+                    className={`field-input py-4 text-3xl font-bold text-center tabular-nums ${
+                      formData.type === 'INCOME' && donationType === 'IN_KIND'
+                        ? 'text-purple-600 dark:text-purple-300'
+                        : ''
+                    }`}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-[#5c4824] dark:text-[#e6d5a9] block">หมวดหมู่</label>
+                    <select
+                      value={formData.description}
+                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                      required
+                      className="field-input px-3.5 py-2.5 text-sm"
                     >
-                      <span>💵 ถวายเป็นเงินสด</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDonationType('IN_KIND')}
-                      className={`py-2.5 px-3 rounded-xl text-xs font-black flex items-center justify-center gap-1.5 transition-all duration-200 ${donationType === 'IN_KIND' ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md shadow-purple-500/30' : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-400 hover:text-purple-500'}`}
-                    >
-                      <span>🎁 สิ่งของ / จ่ายให้</span>
-                    </button>
+                      <option value="">เลือกหมวดหมู่...</option>
+                      {categories
+                        .filter((c) => c.type === formData.type)
+                        .map((c) => (
+                          <option key={c.id} value={c.name}>
+                            {c.name}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-[#5c4824] dark:text-[#e6d5a9] block">วันที่</label>
+                    <input
+                      type="date"
+                      value={formData.transaction_date}
+                      onChange={(e) => setFormData({ ...formData, transaction_date: e.target.value })}
+                      required
+                      className="field-input px-3.5 py-2.5 text-sm [color-scheme:light_dark]"
+                    />
                   </div>
                 </div>
-              )}
 
-              <div>
-                <div className="flex items-center justify-between mb-2 ml-1">
-                  <label className="block text-[10px] font-black text-slate-500 dark:text-[#64748B] uppercase tracking-[0.2em]">
-                    {formData.type === 'INCOME' && donationType === 'IN_KIND' ? 'มูลค่าประเมินสิ่งของ / ยอดชำระให้ (บาท)' : 'จำนวนเงิน (บาท)'}
-                  </label>
-                  {formData.type === 'INCOME' && donationType === 'IN_KIND' && (
-                    <span className="text-[10px] font-bold text-purple-500 dark:text-purple-400">*ไม่นำไปรวมเงินสดคงเหลือ</span>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-[#5c4824] dark:text-[#e6d5a9] block">หมายเหตุ</label>
+                  <input
+                    type="text"
+                    value={formData.note}
+                    onChange={(e) => setFormData({ ...formData, note: e.target.value })}
+                    placeholder="ระบุรายละเอียดเพิ่มเติม (ถ้ามี)..."
+                    className="field-input px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-[#5c4824] dark:text-[#e6d5a9] block">หลักฐานการทำรายการ</label>
+                  <input type="file" accept="image/*" className="hidden" ref={fileInputRef} onChange={handleImageChange} />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="hidden"
+                    ref={cameraInputRef}
+                    onChange={handleImageChange}
+                  />
+
+                  {!imagePreview ? (
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current.click()}
+                        className="surface-inset py-6 flex flex-col items-center justify-center gap-1.5 border-dashed hover:border-[#e5c16c] transition-colors cursor-pointer text-[#705e3f] dark:text-[#d5c599]"
+                      >
+                        <Upload size={18} strokeWidth={1.6} />
+                        <span className="text-xs font-medium">อัปโหลดสลิป</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => cameraInputRef.current.click()}
+                        className="surface-inset py-6 flex flex-col items-center justify-center gap-1.5 border-dashed hover:border-[#e5c16c] transition-colors cursor-pointer text-[#705e3f] dark:text-[#d5c599]"
+                      >
+                        <Camera size={18} strokeWidth={1.6} />
+                        <span className="text-xs font-medium">ถ่ายรูป</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="relative w-full h-44 rounded-xl overflow-hidden border border-[#d8b15e]/55">
+                      <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => setImagePreview(null)}
+                        className="btn-danger absolute top-2.5 right-2.5 px-3 py-1.5 text-xs inline-flex items-center gap-1.5 shadow-md"
+                      >
+                        <Trash2 size={13} />
+                        <span>ลบรูป</span>
+                      </button>
+                    </div>
                   )}
                 </div>
-                <input 
-                  type="number" 
-                  step="0.01"
-                  min="0"
-                  inputMode="decimal"
-                  value={formData.amount} 
-                  onChange={(e) => setFormData({ ...formData, amount: e.target.value })} 
-                  required 
-                  className={`w-full py-4 md:py-5 text-3xl md:text-4xl font-black text-center bg-white/60 dark:bg-[#060A13]/60 backdrop-blur-md border rounded-[16px] md:rounded-[20px] outline-none text-slate-800 dark:text-white transition-all shadow-sm font-sans ${formData.type === 'INCOME' && donationType === 'IN_KIND' ? 'border-purple-500/50 focus:ring-2 focus:ring-purple-500/50 text-purple-600 dark:text-purple-300' : 'border-slate-200/50 dark:border-white/10 focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500'}`} 
-                  placeholder="0.00" 
-                />
-              </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[10px] font-black text-slate-500 dark:text-[#64748B] mb-2 uppercase tracking-[0.2em] ml-1">หมวดหมู่</label>
-                  <select value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} required className="w-full p-3.5 md:p-4 bg-white/60 dark:bg-[#060A13]/60 backdrop-blur-md border border-slate-200/50 dark:border-white/10 rounded-[16px] md:rounded-[20px] outline-none text-slate-800 dark:text-white focus:ring-2 focus:ring-blue-500/50 transition-all shadow-sm font-bold text-sm md:text-base">
-                    <option value="">เลือก...</option>
-                    {categories.filter(c => c.type === formData.type).map(c => (<option key={c.id} value={c.name}>{c.name}</option>))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[10px] font-black text-slate-500 dark:text-[#64748B] mb-2 uppercase tracking-[0.2em] ml-1">วันที่</label>
-                  <input type="date" value={formData.transaction_date} onChange={(e) => setFormData({ ...formData, transaction_date: e.target.value })} required className="w-full p-3.5 md:p-4 bg-white/60 dark:bg-[#060A13]/60 backdrop-blur-md border border-slate-200/50 dark:border-white/10 rounded-[16px] md:rounded-[20px] outline-none text-slate-800 dark:text-white focus:ring-2 focus:ring-blue-500/50 transition-all shadow-sm font-bold text-sm md:text-base [color-scheme:light_dark]" />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-black text-slate-500 dark:text-[#64748B] mb-2 uppercase tracking-[0.2em] ml-1">หมายเหตุ</label>
-                <input type="text" value={formData.note} onChange={(e) => setFormData({ ...formData, note: e.target.value })} placeholder="ระบุรายละเอียดเพิ่มเติม..." className="w-full p-3.5 md:p-4 bg-white/60 dark:bg-[#060A13]/60 backdrop-blur-md border border-slate-200/50 dark:border-white/10 rounded-[16px] md:rounded-[20px] outline-none text-slate-800 dark:text-white focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition-all shadow-sm font-bold text-sm md:text-base" />
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-black text-slate-500 dark:text-[#64748B] mb-3 uppercase tracking-[0.2em] ml-1">หลักฐานการทำรายการ</label>
-                <input type="file" accept="image/*" className="hidden" ref={fileInputRef} onChange={handleImageChange} />
-                <input type="file" accept="image/*" capture="environment" className="hidden" ref={cameraInputRef} onChange={handleImageChange} />
-                {!imagePreview && (
-                  <div className="flex gap-2 w-full">
-                    <div onClick={() => fileInputRef.current.click()} className="flex-1 py-8 bg-white/40 dark:bg-[#060A13]/40 border-2 border-slate-300 dark:border-[#1E293B] border-dashed rounded-[20px] flex flex-col items-center justify-center cursor-pointer hover:border-blue-500 dark:hover:border-blue-500 transition-all group backdrop-blur-sm hover:shadow-[0_0_20px_rgba(59,130,246,0.1)]">
-                      <Upload size={28} className="text-slate-400 dark:text-[#334155] mb-2 group-hover:text-blue-500 group-hover:animate-bounce transition-colors" />
-                      <span className="text-[10px] font-black text-slate-500 dark:text-[#64748B] uppercase tracking-[0.1em] group-hover:text-blue-500 px-2 text-center">อัปโหลดสลิป</span>
-                    </div>
-                    <div onClick={() => cameraInputRef.current.click()} className="flex-1 py-8 bg-white/40 dark:bg-[#060A13]/40 border-2 border-slate-300 dark:border-[#1E293B] border-dashed rounded-[20px] flex flex-col items-center justify-center cursor-pointer hover:border-blue-500 dark:hover:border-blue-500 transition-all group backdrop-blur-sm hover:shadow-[0_0_20px_rgba(59,130,246,0.1)]">
-                      <Camera size={28} className="text-slate-400 dark:text-[#334155] mb-2 group-hover:text-blue-500 group-hover:animate-bounce transition-colors" />
-                      <span className="text-[10px] font-black text-slate-500 dark:text-[#64748B] uppercase tracking-[0.1em] group-hover:text-blue-500 px-2 text-center">ถ่ายรูป</span>
-                    </div>
-                  </div>
-                )}
-                {imagePreview && (
-                  <div className="relative w-full h-48 mt-4 rounded-[20px] overflow-hidden border-2 border-slate-200/50 dark:border-[#1E293B] group shadow-sm">
-                    <img src={imagePreview} alt="Preview" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />
-                    <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all backdrop-blur-sm">
-                      <button type="button" onClick={() => setImagePreview(null)} className="p-3 bg-rose-500 text-white rounded-xl font-black tracking-wider uppercase text-xs shadow-[0_0_20px_rgba(244,63,94,0.5)] flex items-center space-x-2 hover:bg-rose-600 transition-colors hover:scale-105 active:scale-95"><Trash2 size={16} /><span>ลบรูปภาพ</span></button>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <button type="submit" disabled={isSubmittingTx} className="w-full py-5 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-[20px] font-black tracking-widest uppercase text-sm shadow-[0_0_20px_rgba(59,130,246,0.4)] hover:shadow-[0_0_30px_rgba(59,130,246,0.6)] hover:-translate-y-1 active:scale-95 transition-all duration-300">
-                {isSubmittingTx ? 'กำลังบันทึก...' : 'บันทึกข้อมูล'}
-              </button>
-            </form>
+                <button type="submit" disabled={isSubmittingTx} className="btn-primary w-full py-3 text-sm">
+                  {isSubmittingTx ? 'กำลังบันทึก...' : 'บันทึกข้อมูล'}
+                </button>
+              </form>
+            </OrnateFrame>
           </div>
         </div>
       )}
 
-      {/* 2. Modal จัดการหมวดหมู่ */}
+      {/* 2. Category Form Modal */}
       {isCategoryFormOpen && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/40 dark:bg-[#060A13]/80 backdrop-blur-xl animate-fade-in">
-          <div className="glass-panel w-[92vw] sm:w-full max-w-md rounded-[24px] md:rounded-[40px] shadow-[0_0_50px_rgba(0,0,0,0.2)] overflow-hidden flex flex-col animate-fade-in-up">
-
-            <div className="flex justify-between items-center p-5 md:p-8 border-b border-slate-200/50 dark:border-[#1E293B] bg-white/30 dark:bg-[#0F172A]/30">
-              <h3 className="text-xl md:text-2xl font-black text-slate-800 dark:text-white tracking-tight">{categoryFormData.id ? 'แก้ไขหมวดหมู่' : 'เพิ่มหมวดหมู่ใหม่'}</h3>
-              <button onClick={() => closeOverlay('categoryForm', () => setIsCategoryFormOpen(false))} className="p-2 md:p-3 bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-transparent text-slate-500 dark:text-[#94A3B8] rounded-full hover:text-white hover:bg-slate-800 dark:hover:bg-[#334155] hover:rotate-90 transition-all shadow-sm"><X size={18} className="md:w-5 md:h-5" /></button>
-            </div>
-
-            <form onSubmit={handleCategorySubmit} className="p-5 md:p-8 space-y-6 md:space-y-8 bg-white/40 dark:bg-transparent">
-
-              <div>
-                <label className="block text-[10px] font-black text-slate-500 dark:text-[#64748B] mb-3 uppercase tracking-[0.2em] ml-1">ชื่อหมวดหมู่</label>
-                <input
-                  type="text"
-                  value={categoryFormData.name}
-                  onChange={(e) => setCategoryFormData({ ...categoryFormData, name: e.target.value })}
-                  placeholder="เช่น อาหาร, ถุงถวาย"
-                  required
-                  className="w-full p-3.5 md:p-4 bg-white/60 dark:bg-[#060A13]/60 backdrop-blur-md border border-slate-200/50 dark:border-white/10 rounded-[16px] md:rounded-[20px] text-slate-800 dark:text-white font-bold outline-none focus:ring-2 focus:ring-blue-500/50 transition-colors shadow-sm text-sm md:text-base"
-                />
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-[#040812]/75 backdrop-blur-sm animate-fade-in"
+          onClick={() => closeOverlay('categoryForm', () => setIsCategoryFormOpen(false))}
+        >
+          <div className="w-[94vw] sm:w-full max-w-md animate-zoom-in" onClick={(e) => e.stopPropagation()}>
+            <OrnateFrame cornerSize={24}>
+              <div className="flex justify-between items-center px-6 py-5 border-b border-[#b68a38]/30 dark:border-[#d8b15e]/25">
+                <h3 className="font-serif text-xl font-bold text-gold tracking-tight">
+                  {categoryFormData.id ? 'แก้ไขหมวดหมู่' : 'เพิ่มหมวดหมู่ใหม่'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => closeOverlay('categoryForm', () => setIsCategoryFormOpen(false))}
+                  className="btn-ghost p-2"
+                >
+                  <X size={18} />
+                </button>
               </div>
 
-              <div>
-                <label className="block text-[10px] font-black text-slate-500 dark:text-[#64748B] mb-3 uppercase tracking-[0.2em] ml-1">ประเภท</label>
-                <div className="flex bg-white/70 dark:bg-[#0F172A]/80 border border-slate-200/50 dark:border-[#1E293B] rounded-[16px] md:rounded-2xl p-1 md:p-1.5 shadow-inner">
-                  <button type="button" onClick={() => setCategoryFormData({ ...categoryFormData, type: 'INCOME' })} className={`flex-1 py-3 md:py-3.5 rounded-xl text-xs md:text-sm font-black uppercase tracking-widest transition-all duration-300 ${categoryFormData.type === 'INCOME' ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-[0_0_15px_rgba(16,185,129,0.4)]' : 'text-slate-500 dark:text-[#64748B] hover:text-emerald-500'}`}>รายรับ</button>
-                  <button type="button" onClick={() => setCategoryFormData({ ...categoryFormData, type: 'EXPENSE' })} className={`flex-1 py-3 md:py-3.5 rounded-xl text-xs md:text-sm font-black uppercase tracking-widest transition-all duration-300 ${categoryFormData.type === 'EXPENSE' ? 'bg-gradient-to-r from-rose-500 to-rose-600 text-white shadow-[0_0_15px_rgba(244,63,94,0.4)]' : 'text-slate-500 dark:text-[#64748B] hover:text-rose-500'}`}>รายจ่าย</button>
+              <form onSubmit={handleCategorySubmit} className="p-6 space-y-5">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-[#5c4824] dark:text-[#e6d5a9] block">ชื่อหมวดหมู่</label>
+                  <input
+                    type="text"
+                    value={categoryFormData.name}
+                    onChange={(e) => setCategoryFormData({ ...categoryFormData, name: e.target.value })}
+                    placeholder="เช่น ค่าอาหาร, ถุงถวาย"
+                    required
+                    className="field-input px-3.5 py-2.5 text-sm"
+                  />
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-[10px] font-black text-slate-500 dark:text-[#64748B] mb-4 uppercase tracking-[0.2em] ml-1 text-center">เลือกสีประจำหมวดหมู่</label>
-                <div className="flex flex-wrap gap-2 md:gap-4 justify-center">
-                  {CATEGORY_COLORS.map(color => (
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-[#5c4824] dark:text-[#e6d5a9] block">ประเภท</label>
+                  <div className="surface-inset grid grid-cols-2 p-1 rounded-xl">
                     <button
-                      key={color}
                       type="button"
-                      onClick={() => setCategoryFormData({ ...categoryFormData, color: color })}
-                      className={`w-10 h-10 md:w-12 md:h-12 rounded-[12px] md:rounded-[16px] transition-all duration-300 relative group overflow-hidden ${categoryFormData.color === color ? 'scale-110 shadow-lg' : 'hover:scale-110 opacity-60 hover:opacity-100'}`}
-                      style={{ backgroundColor: color }}
+                      onClick={() => setCategoryFormData({ ...categoryFormData, type: 'INCOME' })}
+                      className={`py-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                        categoryFormData.type === 'INCOME'
+                          ? 'bg-emerald-700 text-[#fff8e6] border border-[#ebd089]/80'
+                          : 'text-[#6f5d3e] dark:text-[#c7bd9f]'
+                      }`}
                     >
-                      <div className="absolute inset-0 bg-white/20 opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                      {categoryFormData.color === color && (
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <div className="w-10 h-10 border-[3px] border-white/80 rounded-[12px]"></div>
-                        </div>
-                      )}
+                      รายรับ
                     </button>
-                  ))}
+                    <button
+                      type="button"
+                      onClick={() => setCategoryFormData({ ...categoryFormData, type: 'EXPENSE' })}
+                      className={`py-2 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                        categoryFormData.type === 'EXPENSE'
+                          ? 'bg-rose-800 text-[#fff8e6] border border-[#ebd089]/80'
+                          : 'text-[#6f5d3e] dark:text-[#c7bd9f]'
+                      }`}
+                    >
+                      รายจ่าย
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              <button
-                type="submit"
-                disabled={isSubmittingCat}
-                className="w-full mt-2 py-5 bg-gradient-to-r from-[#60A5FA] to-[#A855F7] hover:from-[#3B82F6] hover:to-[#9333EA] disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-[20px] font-black uppercase tracking-widest text-sm shadow-[0_0_20px_rgba(168,85,247,0.4)] hover:shadow-[0_0_30px_rgba(168,85,247,0.6)] hover:-translate-y-1 active:scale-95 transition-all duration-300"
-              >
-                {isSubmittingCat ? 'กำลังบันทึก...' : (categoryFormData.id ? 'บันทึกการแก้ไข' : 'เพิ่มหมวดหมู่')}
-              </button>
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-[#5c4824] dark:text-[#e6d5a9] block">สีประจำหมวดหมู่</label>
+                  <div className="flex flex-wrap gap-2">
+                    {CATEGORY_COLORS.map((color) => {
+                      const selected = categoryFormData.color === color;
+                      return (
+                        <button
+                          key={color}
+                          type="button"
+                          onClick={() => setCategoryFormData({ ...categoryFormData, color })}
+                          className={`w-8 h-8 rounded-full transition-all cursor-pointer ${
+                            selected ? 'ring-2 ring-offset-2 ring-[#f2d68d] dark:ring-offset-[#1b1a16] scale-110' : 'opacity-75 hover:opacity-100'
+                          }`}
+                          style={{ backgroundColor: color }}
+                          aria-label={`สี ${color}`}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
 
-            </form>
+                <button type="submit" disabled={isSubmittingCat} className="btn-primary w-full py-3 text-sm mt-2">
+                  {isSubmittingCat ? 'กำลังบันทึก...' : categoryFormData.id ? 'บันทึกการแก้ไข' : 'เพิ่มหมวดหมู่'}
+                </button>
+              </form>
+            </OrnateFrame>
           </div>
         </div>
       )}
 
-      {/* 4. Modal ยืนยันการลบ (แทน window.confirm) */}
+      {/* 3. Delete Confirmation Modal */}
       {deleteModal.isOpen && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-[#030610]/80 backdrop-blur-md animate-fade-in">
-          <div className="relative w-[92vw] sm:w-full max-w-md overflow-hidden flex flex-col rounded-[24px] md:rounded-[32px] bg-[#13151c] border border-white/5 shadow-[0_0_80px_rgba(255,42,95,0.15)] animate-fade-in-up">
-
-            {/* Ambient Red Glow Behind */}
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full bg-[#ff2a5f]/10 blur-[120px] pointer-events-none"></div>
-
-            <div className="flex justify-end p-4 md:p-5 pb-0 relative z-10">
-              <button onClick={() => closeOverlay('delete', () => setDeleteModal(prev => ({ ...prev, isOpen: false })))} className="w-8 h-8 md:w-10 md:h-10 bg-[#1e202b] border border-[#2a2d3c] text-slate-400 rounded-full flex items-center justify-center hover:text-white hover:bg-[#282b3a] hover:shadow-[0_0_15px_rgba(255,255,255,0.05)] hover:rotate-90 transition-all duration-300"><X size={16} /></button>
-            </div>
-
-            <div className="p-6 md:p-8 pt-0 pb-8 md:pb-10 flex flex-col items-center text-center relative z-10">
-              <div className="w-20 h-20 md:w-24 md:h-24 rounded-full bg-[#ff2a5f]/10 border-2 border-[#ff2a5f]/40 shadow-[0_0_40px_rgba(255,42,95,0.3),inset_0_0_20px_rgba(255,42,95,0.4)] flex items-center justify-center mb-6 md:mb-8 relative group">
-                <div className="absolute inset-0 rounded-full bg-[#ff2a5f] blur-2xl opacity-30 animate-pulse"></div>
-                <AlertTriangle size={36} className="text-[#ff2a5f] drop-shadow-[0_0_12px_rgba(255,42,95,0.8)] relative z-10 w-8 md:w-10" />
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-[#040812]/78 backdrop-blur-sm animate-fade-in"
+          onClick={() => closeOverlay('delete', () => setDeleteModal((prev) => ({ ...prev, isOpen: false })))}
+        >
+          <div className="w-[92vw] sm:w-full max-w-sm animate-zoom-in" onClick={(e) => e.stopPropagation()}>
+            <OrnateFrame className="p-6 text-center" cornerSize={22}>
+              <div className="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-400/35 text-rose-500 flex items-center justify-center mx-auto mb-4">
+                <AlertTriangle size={22} strokeWidth={1.75} />
               </div>
-
-              <h3 className="text-xl md:text-2xl font-black text-[#ff2a5f] tracking-tight mb-3 md:mb-4 drop-shadow-[0_0_15px_rgba(255,42,95,0.6)]">
-                {deleteModal.title}
-              </h3>
-
-              <p className="text-xs md:text-sm text-[#94a3b8] leading-relaxed max-w-[280px] mx-auto mb-8 font-bold">
-                {deleteModal.message}
-              </p>
-
-              <div className="grid grid-cols-2 gap-3 md:gap-4 w-full px-2">
+              <h3 className="font-serif text-xl font-bold text-gold mb-1.5">{deleteModal.title}</h3>
+              <p className="text-xs text-[#6f5d3e] dark:text-[#c7bd9f] leading-relaxed mb-6">{deleteModal.message}</p>
+              <div className="grid grid-cols-2 gap-2.5">
                 <button
-                  onClick={() => closeOverlay('delete', () => setDeleteModal(prev => ({ ...prev, isOpen: false })))}
-                  className="w-full py-3.5 md:py-4 px-2 bg-[#212431] hover:bg-[#2a2e3d] border border-[#2d3142] text-white rounded-[16px] md:rounded-[20px] font-black uppercase tracking-widest text-[12px] md:text-[13px] transition-all shadow-sm active:scale-95"
+                  type="button"
+                  onClick={() => closeOverlay('delete', () => setDeleteModal((prev) => ({ ...prev, isOpen: false })))}
+                  className="btn-secondary py-2.5 text-sm"
                 >
                   ยกเลิก
                 </button>
-                <button
-                  onClick={confirmDelete}
-                  disabled={isDeleting}
-                  className="w-full py-3.5 md:py-4 px-2 bg-[#ff2a5f] hover:bg-[#ff154d] disabled:opacity-60 disabled:cursor-not-allowed border border-[#ff2a5f]/50 text-white rounded-[16px] md:rounded-[20px] font-black uppercase tracking-widest text-[12px] md:text-[13px] shadow-[0_0_30px_rgba(255,42,95,0.4)] hover:shadow-[0_0_40px_rgba(255,42,95,0.6)] hover:-translate-y-1 active:scale-95 transition-all outline-none"
-                >
+                <button type="button" onClick={confirmDelete} disabled={isDeleting} className="btn-danger py-2.5 text-sm">
                   {isDeleting ? 'กำลังลบ...' : 'ลบ'}
                 </button>
               </div>
-            </div>
+            </OrnateFrame>
           </div>
         </div>
       )}
 
-      {/* 3. Modal ดูรูปภาพ */}
+      {/* 4. Image Lightbox Modal */}
       {isImageModalOpen && (
-        <div className="fixed inset-0 z-[110] flex items-center justify-center p-6 bg-slate-900/90 dark:bg-[#060A13]/95 backdrop-blur-2xl animate-fade-in" onClick={handleCloseImageModal}>
-          <div className="relative flex flex-col items-center justify-center max-w-5xl w-full animate-fade-in-up" onClick={e => e.stopPropagation()}>
-            <button onClick={handleCloseImageModal} className="fixed top-6 right-6 md:top-8 md:right-8 z-[120] w-14 h-14 bg-white/10 hover:bg-rose-500 backdrop-blur-md border border-white/20 text-white rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 hover:rotate-90 shadow-[0_0_20px_rgba(0,0,0,0.3)]"><X size={28} /></button>
-            <img src={viewImageUrl} alt="Full View" className="max-w-full max-h-[90vh] object-contain rounded-[20px] shadow-[0_0_50px_rgba(0,0,0,0.5)] border border-white/10 dark:border-white/5" />
+        <div
+          className="fixed inset-0 z-[110] flex items-center justify-center p-6 bg-[#040812]/90 backdrop-blur-md animate-fade-in"
+          onClick={handleCloseImageModal}
+        >
+          <div className="relative flex items-center justify-center max-w-5xl w-full animate-zoom-in" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={handleCloseImageModal}
+              className="fixed top-5 right-5 z-[120] btn-secondary w-10 h-10 rounded-full flex items-center justify-center"
+              aria-label="ปิดรูปภาพ"
+            >
+              <X size={20} />
+            </button>
+            <img
+              src={viewImageUrl}
+              alt="Full View"
+              className="max-w-full max-h-[88vh] object-contain rounded-2xl border-2 border-[#d8b15e]/65 shadow-2xl"
+            />
           </div>
         </div>
       )}
 
-      {/* 5. Modal แจ้งเตือนสำเร็จ (Jesus Image - Clean & Soothing Edition) */}
+      {/* 5. Success Modal with Jesus Blessing Image */}
       {successModal.isOpen && (
-        <div className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-slate-900/60 dark:bg-[#060A13]/85 backdrop-blur-md animate-fade-in" onClick={() => setSuccessModal(prev => ({ ...prev, isOpen: false }))}>
-          <div className="relative w-[92vw] sm:w-full max-w-[390px] flex flex-col items-center animate-fade-in-up" onClick={e => e.stopPropagation()}>
-            
-            {/* Soft, calm background aura behind Jesus (steady, no flashing) */}
-            <div className="absolute top-[20px] w-[260px] h-[260px] bg-emerald-500/20 dark:bg-emerald-500/25 rounded-full blur-[60px] pointer-events-none z-0" />
-
-            {/* Jesus Image (Clean floating presentation) */}
-            <div className="relative z-10 w-[240px] sm:w-[280px] -mb-10 drop-shadow-[0_15px_25px_rgba(0,0,0,0.3)] transition-transform duration-500 hover:scale-105 pointer-events-none">
+        <div
+          className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-[#040812]/72 backdrop-blur-sm animate-fade-in"
+          onClick={() => setSuccessModal((prev) => ({ ...prev, isOpen: false }))}
+        >
+          <div
+            className="relative w-[92vw] sm:w-full max-w-[360px] flex flex-col items-center animate-zoom-in"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="relative z-10 w-[210px] sm:w-[235px] -mb-9 pointer-events-none drop-shadow-[0_12px_28px_rgba(216,177,94,0.35)]">
               <img src="/jesus.png" alt="Jesus Blessing" className="w-full h-auto object-contain" />
             </div>
 
-            {/* Main Card */}
-            <div className="w-full bg-white dark:bg-[#0F172A] border border-emerald-500/30 dark:border-emerald-500/30 rounded-[32px] shadow-2xl p-6 pt-10 sm:p-7 sm:pt-11 flex flex-col items-center text-center relative z-20 overflow-hidden">
-              
-              {/* Soft Check Badge */}
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-3 shadow-sm">
-                <CheckCircle size={24} strokeWidth={2.5} />
+            <OrnateFrame className="w-full px-6 pt-12 pb-7 text-center relative z-20" cornerSize={22}>
+              <div className="w-10 h-10 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-500 flex items-center justify-center mx-auto mb-3">
+                <CheckCircle2 size={20} strokeWidth={2} />
               </div>
-
-              {/* Title & Message */}
-              <h3 className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white mb-1 tracking-tight">
-                {successModal.title}
-              </h3>
-              <p className="text-sm font-medium text-slate-600 dark:text-slate-300 leading-relaxed mb-3">
-                {successModal.message}
-              </p>
-
-              {/* Subtle shrinking countdown line */}
-              <div className="absolute bottom-0 left-0 right-0 h-1 bg-slate-100 dark:bg-white/5 overflow-hidden">
-                <div className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full animate-[progress-shrink_2.5s_linear_forwards] w-full origin-left" />
+              <h3 className="font-serif text-xl font-bold text-gold mb-1">{successModal.title}</h3>
+              <p className="text-xs text-[#6f5d3e] dark:text-[#c7bd9f] leading-relaxed">{successModal.message}</p>
+              <div className="gold-progress-track absolute bottom-0 left-0 right-0 h-1 border-0 overflow-hidden">
+                <div
+                  className="gold-progress-fill h-full w-full origin-left"
+                  style={{ animation: 'progress-shrink 2.5s linear forwards' }}
+                />
               </div>
-            </div>
+            </OrnateFrame>
           </div>
         </div>
       )}
 
-      {/* Modal ตั้งค่าการแจ้งเตือน LINE/Telegram */}
+      {/* 6. Notification Settings Modal */}
       <NotificationSettingsModal
         isOpen={isNotifModalOpen}
         onClose={() => closeOverlay('notif', () => setIsNotifModalOpen(false))}

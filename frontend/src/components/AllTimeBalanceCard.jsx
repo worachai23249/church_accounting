@@ -1,10 +1,11 @@
-import { Landmark, Banknote, Building2 } from 'lucide-react';
 import { isCashFlowTransaction, isBankDeposited } from '../services/notificationService';
+import { OrnateFrame, CathedralPortalArtwork, GoldenTempleIcon, GoldenBankIcon, RoyalCrown } from './CathedralDecor';
 
 export default function AllTimeBalanceCard({
   transactions = [],
   fmt,
   yearFormat = 'CE',
+  badgeLabel = null,
 }) {
   const formatYearLabel = (year) => (yearFormat === 'BE' ? year + 543 : year);
 
@@ -31,11 +32,24 @@ export default function AllTimeBalanceCard({
     }
   });
 
-  const round2 = (n) => Math.round(n * 100) / 100;
+  const round2 = (n) => {
+    const r = Math.round((Number(n) || 0) * 100) / 100;
+    return Object.is(r, -0) ? 0 : r;
+  };
   const bankBalance = round2(bankBalanceRaw);
   const pendingBankBalance = round2(pendingBankBalanceRaw);
   const allTimeBalance = round2(bankBalanceRaw + pendingBankBalanceRaw);
   const isPositive = allTimeBalance >= 0;
+
+  const absTotal = Math.abs(pendingBankBalance) + Math.abs(bankBalance);
+  const pendingPct =
+    absTotal > 0
+      ? Math.min(100, Math.max(pendingBankBalance !== 0 ? 3 : 0, (Math.abs(pendingBankBalance) / absTotal) * 100))
+      : 0;
+  const bankPct =
+    absTotal > 0
+      ? Math.min(100, Math.max(bankBalance !== 0 ? 3 : 0, (Math.abs(bankBalance) / absTotal) * 100))
+      : 0;
 
   const formatAmount = (val) => `${val < 0 ? '-' : ''}฿${fmt(Math.abs(val))}`;
 
@@ -47,108 +61,115 @@ export default function AllTimeBalanceCard({
         : `ปี ${formatYearLabel(minYear)} – ${formatYearLabel(maxYear)}`;
 
   return (
-    <div
-      className={`glass-panel relative rounded-[20px] md:rounded-[24px] overflow-hidden mb-4 md:mb-6 animate-fade-in-up border ${
-        isPositive
-          ? 'border-indigo-400/35 dark:border-indigo-500/30'
-          : 'border-rose-400/40 dark:border-rose-500/35'
-      }`}
-    >
-      {/* Top shimmer accent line */}
-      <div
-        className={`absolute top-0 left-0 right-0 h-[3px] ${
-          isPositive
-            ? 'bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500'
-            : 'bg-gradient-to-r from-rose-500 via-pink-500 to-rose-500'
-        }`}
-      />
+    <div className="mb-5 md:mb-6 animate-fade-in-up">
+      <OrnateFrame className="rounded-2xl">
+        {/* Crisp Vector Golden Gothic Archway, Crystalline Columns & Stardust Artwork */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute inset-y-0 right-0 w-full sm:w-[76%] overflow-hidden"
+        >
+          <CathedralPortalArtwork className="w-full h-full opacity-95 dark:opacity-90" />
+          {/* Gentle left-side blend so balance number stays crystal sharp on mobile/narrow viewports */}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#fffefb] via-[#fffefb]/55 to-transparent sm:via-[#fffefb]/20 dark:from-[#1b1a16] dark:via-[#1b1a16]/60 sm:dark:via-[#1b1a16]/25 dark:to-transparent" />
+          {/* Soft floor fade beneath columns into sub-boxes */}
+          <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#fcfaf4] via-[#fcfaf4]/70 to-transparent dark:from-[#161512] dark:via-[#161512]/72 dark:to-transparent" />
+        </div>
 
-      {/* Ambient background glow (static to avoid mobile flashing) */}
-      <div
-        className={`absolute -right-12 -top-12 w-48 h-48 rounded-full blur-3xl pointer-events-none ${
-          isPositive ? 'bg-indigo-500/10 dark:bg-indigo-500/15' : 'bg-rose-500/10 dark:bg-rose-500/15'
-        }`}
-      />
+        {/* Subtle golden stardust sparkles over archway */}
+        <span aria-hidden="true" className="hero-sparkle hidden sm:block right-[26%] top-[34%]" />
+        <span aria-hidden="true" className="hero-sparkle hidden sm:block right-[13%] top-[46%]" style={{ animationDelay: '1.2s' }} />
+        <span aria-hidden="true" className="hero-sparkle hidden md:block right-[39%] top-[48%]" style={{ animationDelay: '2.1s' }} />
 
-      <div className="relative z-10 px-5 py-4 md:px-7 md:py-5 space-y-4">
-        {/* Main total balance */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className={`w-10 h-10 md:w-12 md:h-12 rounded-2xl flex items-center justify-center shrink-0 border ${
-                isPositive
-                  ? 'bg-gradient-to-br from-indigo-500/20 to-blue-500/10 border-indigo-500/25 text-indigo-600 dark:text-indigo-300'
-                  : 'bg-gradient-to-br from-rose-500/20 to-rose-600/10 border-rose-500/25 text-rose-500'
-              }`}
-            >
-              <Landmark size={20} className="md:w-6 md:h-6" />
-            </div>
-            <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <h2 className="text-sm md:text-base font-black text-slate-800 dark:text-white tracking-tight">
-                ยอดเงินคงเหลือสะสมทั้งหมด (ทุกปี)
+        {/* Left-Aligned Luxury Minimalist Content */}
+        <div className="relative z-10 px-5 sm:px-7 py-5 sm:py-6 flex flex-col gap-5">
+          {/* Header & Monumental Glowing Total */}
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="font-sans text-lg sm:text-xl font-bold tracking-tight text-[#1E1B16] dark:text-[#FFF8E6]">
+                ยอดเงินคงเหลือสะสมทั้งหมด
               </h2>
               {yearSpanText && (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black tracking-wide bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30 whitespace-nowrap">
-                  {yearSpanText}
+                <span className="imperial-ribbon-pill inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-semibold text-[#6b480e] dark:text-[#F6DE9B] whitespace-nowrap">
+                  <RoyalCrown width={15} height={10} className="shrink-0 opacity-95" />
+                  <span>{yearSpanText}</span>
+                </span>
+              )}
+              {badgeLabel && (
+                <span className="sm:hidden imperial-ribbon-pill px-2.5 py-0.5 rounded-full text-[10px] font-medium text-[#6b480e] dark:text-[#F6DE9B] whitespace-nowrap">
+                  {badgeLabel}
                 </span>
               )}
             </div>
-          </div>
 
-          <div
-            className={`text-3xl sm:text-4xl font-black tracking-tight tabular-nums shrink-0 ${
-              isPositive
-                ? 'text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 dark:from-cyan-300 dark:via-blue-300 dark:to-violet-300'
-                : 'text-rose-500'
-            }`}
-          >
-            {formatAmount(allTimeBalance)}
-          </div>
-        </div>
+            <p className="text-xs text-[#6E6352] dark:text-[#B8AF9C] mt-0.5">
+              ยอดคงเหลือสุทธิรวมทุกปีในระบบ
+            </p>
 
-        {/* Sub-boxes: ยังไม่ได้เข้าธนาคาร & เข้าธนาคารแล้ว */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-200/60 dark:border-white/10">
-          <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-amber-50/70 dark:bg-amber-500/[0.08] border border-amber-300/60 dark:border-amber-500/25">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center shrink-0">
-                <Banknote size={18} className="text-amber-600 dark:text-amber-400" />
-              </div>
-              <span className="text-xs md:text-sm font-black text-slate-700 dark:text-slate-200 truncate">
-                ยังไม่ได้เข้าธนาคาร
-              </span>
-            </div>
-            <span
-              className={`text-lg md:text-xl font-black tracking-tight tabular-nums shrink-0 ${
-                pendingBankBalance < 0
-                  ? 'text-rose-500'
-                  : 'text-amber-600 dark:text-amber-400'
+            <div
+              className={`mt-2 py-0.5 font-sans text-[42px] sm:text-[54px] lg:text-[62px] leading-tight font-extrabold tracking-normal tabular-nums ${
+                isPositive
+                  ? 'text-gold-hero'
+                  : 'text-rose-600 dark:text-rose-400'
               }`}
             >
-              {formatAmount(pendingBankBalance)}
-            </span>
+              {formatAmount(allTimeBalance)}
+            </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-500/[0.08] border border-emerald-300/60 dark:border-emerald-500/25">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center shrink-0">
-                <Building2 size={18} className="text-emerald-600 dark:text-emerald-400" />
+          {/* 2 Wide Sub-Boxes with 3D Sanctuary/Bank Icons & Glowing Gold Progress Bars */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4">
+            {/* Pending Bank */}
+            <div className="subbox-amber rounded-xl px-4 py-3.5 flex items-center gap-3.5 min-w-0">
+              <GoldenTempleIcon size={50} />
+              <div className="flex-1 min-w-0">
+                <p className="text-[11px] font-medium text-[#6E6352] dark:text-[#D5CCB8] truncate">
+                  ยังไม่ได้เข้าธนาคาร:
+                </p>
+                <p
+                  className={`text-lg sm:text-xl font-bold tracking-tight tabular-nums leading-snug ${
+                    pendingBankBalance < 0
+                      ? 'text-rose-600 dark:text-rose-300'
+                      : 'text-[#1E1B16] dark:text-white'
+                  }`}
+                >
+                  {formatAmount(pendingBankBalance)}
+                </p>
+                <div className="gold-progress-track mt-2 h-2 rounded-full p-[1px]">
+                  <div
+                    className={`gold-progress-fill h-full rounded-full transition-all duration-500 ${pendingPct > 0 ? 'gold-progress-fill-spark' : ''}`}
+                    style={{ width: `${pendingPct}%` }}
+                  />
+                </div>
               </div>
-              <span className="text-xs md:text-sm font-black text-slate-700 dark:text-slate-200 truncate">
-                เข้าธนาคารแล้ว
-              </span>
             </div>
-            <span
-              className={`text-lg md:text-xl font-black tracking-tight tabular-nums shrink-0 ${
-                bankBalance < 0
-                  ? 'text-rose-500'
-                  : 'text-emerald-600 dark:text-emerald-400'
-              }`}
-            >
-              {formatAmount(bankBalance)}
-            </span>
+
+            {/* Deposited to Bank */}
+            <div className="subbox-royal rounded-xl px-4 py-3.5 flex items-center gap-3.5 min-w-0">
+              <GoldenBankIcon size={50} />
+              <div className="flex-1 min-w-0">
+                <p className="text-[11px] font-medium text-[#6E6352] dark:text-[#D5CCB8] truncate">
+                  เข้าธนาคารแล้ว:
+                </p>
+                <p
+                  className={`text-lg sm:text-xl font-bold tracking-tight tabular-nums leading-snug ${
+                    bankBalance < 0
+                      ? 'text-rose-600 dark:text-rose-300'
+                      : 'text-[#1E1B16] dark:text-white'
+                  }`}
+                >
+                  {formatAmount(bankBalance)}
+                </p>
+                <div className="gold-progress-track mt-2 h-2 rounded-full p-[1px]">
+                  <div
+                    className={`gold-progress-fill h-full rounded-full transition-all duration-500 ${bankPct > 0 ? 'gold-progress-fill-spark' : ''}`}
+                    style={{ width: `${bankPct}%` }}
+                  />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
+      </OrnateFrame>
     </div>
   );
 }

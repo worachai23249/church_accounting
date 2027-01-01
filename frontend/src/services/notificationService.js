@@ -179,7 +179,11 @@ export async function sendTransactionNotification(tx, actionType = 'ADD') {
   
   let dateFormatted = tx.transaction_date;
   try {
-    const parsed = new Date(tx.transaction_date);
+    const parts = String(tx.transaction_date || '').split('-');
+    const parsed =
+      parts.length === 3
+        ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
+        : new Date(tx.transaction_date);
     if (!Number.isNaN(parsed.getTime())) {
       dateFormatted = parsed.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
     }
@@ -225,7 +229,13 @@ export async function sendMonthlySummaryNotification(year, monthNum, allTransact
       totalExpense += parseFloat(t.amount);
     }
   });
-  const netBalance = totalIncome - totalExpense;
+  const r2 = (n) => {
+    const rounded = Math.round((Number(n) || 0) * 100) / 100;
+    return Object.is(rounded, -0) ? 0 : rounded;
+  };
+  totalIncome = r2(totalIncome);
+  totalExpense = r2(totalExpense);
+  const netBalance = r2(totalIncome - totalExpense);
 
   // Calculate accumulated total balance across all history
   let totalOverallIncome = 0;
@@ -237,7 +247,7 @@ export async function sendMonthlySummaryNotification(year, monthNum, allTransact
       totalOverallExpense += parseFloat(t.amount);
     }
   });
-  const accumulatedBalance = totalOverallIncome - totalOverallExpense;
+  const accumulatedBalance = r2(totalOverallIncome - totalOverallExpense);
 
   const msg = [
     `📊 สรุปการเงินเดือน ${monthName} ${year}`,

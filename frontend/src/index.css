@@ -1,32 +1,41 @@
 @import "tailwindcss";
 @variant dark (&:is(.dark *));
 
+@theme {
+  --font-display: "Cinzel", "Noto Serif Thai", "Cormorant Garamond", Georgia, serif;
+  --font-serif: "Cormorant Garamond", "Noto Serif Thai", Georgia, serif;
+  --font-sans: "IBM Plex Sans Thai", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
 @layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
 
-  /* โหมดสว่าง (ค่าเริ่มต้น) */
   body {
-    @apply bg-slate-50 text-slate-800 transition-colors duration-300;
+    @apply bg-[#F7F4EC] text-[#1E1B16] transition-colors duration-200;
+    background-image:
+      radial-gradient(ellipse 72% 42% at 62% 0%, rgba(224, 188, 108, 0.16), transparent 68%),
+      radial-gradient(ellipse 52% 40% at 10% 100%, rgba(206, 168, 86, 0.09), transparent 70%);
   }
 
-  /* โหมดมืด */
   .dark body {
-    @apply bg-[#060A13] text-[#E2E8F0];
+    @apply bg-[#131210] text-[#F5EFE0];
+    background-image:
+      radial-gradient(ellipse 70% 42% at 60% 0%, rgba(222, 182, 96, 0.09), transparent 65%),
+      radial-gradient(ellipse 50% 42% at 10% 100%, rgba(190, 148, 66, 0.05), transparent 70%);
   }
 
-  .dark h1,
-  .dark h2,
-  .dark h3,
-  .dark h4,
-  .dark h5,
-  .dark h6,
-  .dark .font-bold,
-  .dark .text-3xl {
-    @apply text-[#F8FAFC];
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
 
-  /* ตกแต่ง Scrollbar */
   .custom-scrollbar::-webkit-scrollbar {
-    width: 4px;
+    width: 6px;
+    height: 6px;
   }
 
   .custom-scrollbar::-webkit-scrollbar-track {
@@ -34,117 +43,386 @@
   }
 
   .custom-scrollbar::-webkit-scrollbar-thumb {
-    @apply bg-slate-300 dark:bg-[#1E293B] rounded-full;
+    background: linear-gradient(180deg, rgba(214, 174, 88, 0.45), rgba(154, 114, 42, 0.45));
+    border-radius: 9999px;
   }
 
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    box-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
-    background-color: rgb(59 130 246);
+    background: linear-gradient(180deg, rgba(235, 198, 114, 0.78), rgba(186, 140, 52, 0.78));
   }
 
-  /* Login input: override browser autofill white background (light + dark aware) */
   .login-input:-webkit-autofill,
   .login-input:-webkit-autofill:hover,
   .login-input:-webkit-autofill:focus {
-    -webkit-box-shadow: 0 0 0px 1000px #f8fafc inset !important;
-    -webkit-text-fill-color: #1e293b !important;
-    caret-color: #1e293b;
+    -webkit-box-shadow: 0 0 0px 1000px #fffdf8 inset !important;
+    -webkit-text-fill-color: #1d1b16 !important;
+    caret-color: #1d1b16;
     transition: background-color 9999s ease-in-out 0s;
   }
 
   .dark .login-input:-webkit-autofill,
   .dark .login-input:-webkit-autofill:hover,
   .dark .login-input:-webkit-autofill:focus {
-    -webkit-box-shadow: 0 0 0px 1000px #060a13 inset !important;
-    -webkit-text-fill-color: #e2e8f0 !important;
-    caret-color: #e2e8f0;
+    -webkit-box-shadow: 0 0 0px 1000px #18191d inset !important;
+    -webkit-text-fill-color: #f5efe0 !important;
+    caret-color: #f5efe0;
     transition: background-color 9999s ease-in-out 0s;
+  }
+}
+
+@layer components {
+  /* Royal gold embossed text */
+  .text-gold {
+    background-image: linear-gradient(180deg, #f9e7a8 0%, #dfbc68 48%, #a97c28 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Clean Luxury Gold Text for Light & Dark */
+  :not(.dark) .text-gold {
+    background-image: linear-gradient(180deg, #b88b2e 0%, #c99d3b 50%, #966c1a 100%);
+  }
+
+  /* Crisp high-contrast gold gradient for monumental hero balance figures (no glow) */
+  .text-gold-hero {
+    background-image: linear-gradient(180deg, #fff099 0%, #ffd038 46%, #f0a40f 85%, #d68500 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  :not(.dark) .text-gold-hero {
+    background-image: linear-gradient(180deg, #c98608 0%, #e09c10 42%, #9a6000 100%);
+  }
+
+  /* Core sleek sanctuary card — clean 1px hairline champagne-gold frame */
+  .cathedral-card,
+  .surface-card {
+    @apply rounded-2xl transition-all duration-200 border;
+    background: linear-gradient(165deg, #fffefb 0%, #fcfaf4 100%);
+    border-color: rgba(210, 178, 108, 0.62);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.95) inset,
+      0 6px 22px -12px rgba(120, 88, 28, 0.14);
+  }
+
+  .dark .cathedral-card,
+  .dark .surface-card {
+    background: linear-gradient(165deg, #1b1a16 0%, #161512 100%);
+    border-color: rgba(218, 184, 108, 0.48);
+    box-shadow:
+      0 1px 0 rgba(255, 240, 196, 0.06) inset,
+      0 10px 30px -14px rgba(0, 0, 0, 0.72),
+      0 0 22px -16px rgba(218, 178, 94, 0.28);
+  }
+
+  .surface-card-hover {
+    @apply hover:-translate-y-[1px];
+  }
+
+  .surface-card-hover:hover {
+    border-color: rgba(204, 164, 74, 0.8);
+    box-shadow: 0 12px 28px -14px rgba(130, 94, 24, 0.22);
+  }
+
+  .dark .surface-card-hover:hover {
+    border-color: rgba(236, 200, 118, 0.72);
+    box-shadow:
+      0 12px 30px -12px rgba(0, 0, 0, 0.78),
+      0 0 22px -10px rgba(226, 186, 98, 0.28);
+  }
+
+  /* Inset panel inside cards */
+  .surface-inset {
+    @apply rounded-xl border;
+    background: rgba(247, 242, 230, 0.7);
+    border-color: rgba(202, 164, 82, 0.28);
+  }
+
+  .dark .surface-inset {
+    background: rgba(12, 13, 16, 0.68);
+    border-color: rgba(216, 178, 96, 0.2);
+  }
+
+  /* Clean Luxury Minimalist KPI card themes (matching both mockups) */
+  .kpi-emerald,
+  .kpi-ruby,
+  .kpi-bronze,
+  .kpi-sapphire {
+    background: linear-gradient(165deg, #fffefb 0%, #faf6ec 100%);
+    border-color: rgba(210, 178, 108, 0.62);
+  }
+
+  .dark .kpi-emerald,
+  .dark .kpi-ruby,
+  .dark .kpi-bronze,
+  .dark .kpi-sapphire {
+    background: linear-gradient(165deg, #1d1b17 0%, #161512 100%);
+    border-color: rgba(218, 184, 108, 0.48);
+    box-shadow:
+      0 1px 0 rgba(255, 240, 196, 0.05) inset,
+      0 8px 24px -12px rgba(0, 0, 0, 0.72);
+  }
+
+  /* Clean Luxury Sidebar Active Pill (thin gold outline matching mockup) */
+  .nav-ribbon-active {
+    background: linear-gradient(90deg, rgba(226, 186, 98, 0.16) 0%, rgba(226, 186, 98, 0.06) 100%);
+    border: 1px solid rgba(196, 154, 68, 0.75);
+    color: #6b4910;
+    box-shadow: 0 2px 10px -4px rgba(186, 140, 48, 0.22);
+  }
+
+  .dark .nav-ribbon-active {
+    background: linear-gradient(90deg, rgba(226, 186, 98, 0.14) 0%, rgba(226, 186, 98, 0.04) 100%);
+    border: 1px solid rgba(232, 194, 108, 0.72);
+    color: #fff6de;
+    box-shadow: 0 0 14px -6px rgba(226, 186, 98, 0.42);
+  }
+
+  /* Primary Emerald-Gold Action Button */
+  .btn-primary {
+    @apply font-medium rounded-xl transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer border;
+    background: linear-gradient(180deg, #1b9b70 0%, #0f6e50 100%);
+    border-color: #e6c678;
+    color: #fff9eb;
+    box-shadow:
+      0 0 0 1px rgba(255, 240, 186, 0.22) inset,
+      0 4px 14px -4px rgba(16, 150, 104, 0.42);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #21b080 0%, #12805d 100%);
+    box-shadow:
+      0 0 0 1px rgba(255, 240, 186, 0.35) inset,
+      0 6px 18px -4px rgba(16, 185, 129, 0.55);
+  }
+
+  .btn-secondary {
+    @apply font-medium rounded-xl transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer border;
+    background: linear-gradient(180deg, #ffffff 0%, #f6f0e1 100%);
+    border-color: rgba(196, 156, 74, 0.52);
+    color: #463313;
+  }
+
+  .dark .btn-secondary {
+    background: linear-gradient(180deg, #232429 0%, #18191d 100%);
+    border-color: rgba(216, 178, 96, 0.46);
+    color: #f3e4bd;
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    border-color: rgba(232, 194, 108, 0.85);
+  }
+
+  .btn-ghost {
+    @apply text-[#6d5c3d] hover:text-[#1d1b16] hover:bg-[#e8dec6]/55 dark:text-[#b8b09c] dark:hover:text-[#fff3cc] dark:hover:bg-white/[0.06] rounded-xl transition-colors duration-150 cursor-pointer;
+  }
+
+  .btn-danger {
+    @apply font-medium rounded-xl transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer border;
+    background: linear-gradient(180deg, #c8324d 0%, #8f1d32 100%);
+    border-color: rgba(243, 217, 153, 0.55);
+    color: #fff5f7;
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9b7631] dark:text-[#d8b15e];
+  }
+
+  .field-input {
+    @apply w-full rounded-xl outline-none transition-all duration-150 border;
+    background: #ffffff;
+    border-color: rgba(202, 164, 82, 0.46);
+    color: #1d1b16;
+  }
+
+  .dark .field-input {
+    background: #17181c;
+    border-color: rgba(216, 178, 96, 0.36);
+    color: #f5efe0;
+  }
+
+  .field-input::placeholder {
+    @apply text-[#9d9078] dark:text-[#7f7c72];
+  }
+
+  .field-input:focus {
+    border-color: #d8b15e;
+    box-shadow: 0 0 0 3px rgba(216, 177, 94, 0.14);
+  }
+
+  /* Clean Luxury Double-Rail Gold Sidebar Surface */
+  .cathedral-sidebar {
+    background: linear-gradient(180deg, #fffdf8 0%, #f8f3e7 100%);
+    border-right: 1px solid rgba(208, 174, 102, 0.72);
+    box-shadow:
+      inset -4px 0 0 #faf6ec,
+      inset -5px 0 0 rgba(212, 180, 112, 0.42),
+      6px 0 26px -18px rgba(112, 82, 24, 0.16);
+  }
+
+  .dark .cathedral-sidebar {
+    background: linear-gradient(180deg, #191815 0%, #13120f 100%);
+    border-right: 1px solid rgba(218, 184, 108, 0.6);
+    box-shadow:
+      inset -4px 0 0 #151411,
+      inset -5px 0 0 rgba(218, 184, 108, 0.28),
+      8px 0 30px -14px rgba(0, 0, 0, 0.75);
+  }
+
+  /* Sleek Hero Bank Sub-Boxes matching both mockups */
+  .subbox-amber,
+  .subbox-royal {
+    background: linear-gradient(180deg, rgba(255, 254, 250, 0.94) 0%, rgba(250, 246, 236, 0.94) 100%);
+    border: 1px solid rgba(210, 178, 108, 0.62);
+    box-shadow: 0 6px 18px -12px rgba(120, 86, 24, 0.2);
+  }
+
+  .dark .subbox-amber,
+  .dark .subbox-royal {
+    background: linear-gradient(180deg, rgba(28, 26, 21, 0.92) 0%, rgba(20, 19, 15, 0.95) 100%);
+    border: 1px solid rgba(218, 184, 108, 0.5);
+    box-shadow:
+      0 1px 0 rgba(255, 242, 198, 0.08) inset,
+      0 8px 20px -12px rgba(0, 0, 0, 0.68);
+  }
+
+  /* Radiant tip dot at the end of filled gold progress bars */
+  .gold-progress-fill-spark {
+    position: relative;
+  }
+
+  .gold-progress-fill-spark::after {
+    content: "";
+    position: absolute;
+    right: -3px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    background: #fff9dc;
+    box-shadow: 0 0 8px 2px rgba(255, 224, 128, 0.92), 0 0 16px 4px rgba(235, 178, 52, 0.62);
+  }
+
+  /* Soft radiant sun-ray halo behind sidebar crest */
+  .sidebar-crest-halo {
+    background:
+      conic-gradient(
+        from 0deg,
+        transparent 0deg 14deg,
+        rgba(232, 190, 96, 0.26) 18deg,
+        transparent 24deg 42deg,
+        rgba(232, 190, 96, 0.22) 48deg,
+        transparent 56deg 78deg,
+        rgba(232, 190, 96, 0.24) 84deg,
+        transparent 94deg 120deg,
+        rgba(232, 190, 96, 0.2) 128deg,
+        transparent 138deg 172deg,
+        rgba(232, 190, 96, 0.24) 180deg,
+        transparent 188deg 218deg,
+        rgba(232, 190, 96, 0.22) 226deg,
+        transparent 234deg 268deg,
+        rgba(232, 190, 96, 0.26) 276deg,
+        transparent 286deg 318deg,
+        rgba(232, 190, 96, 0.22) 326deg,
+        transparent 360deg
+      );
+    mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 28%, rgba(0, 0, 0, 0.45) 54%, transparent 72%);
+    -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 28%, rgba(0, 0, 0, 0.45) 54%, transparent 72%);
+  }
+
+  .dark .sidebar-crest-halo {
+    background:
+      conic-gradient(
+        from 0deg,
+        transparent 0deg 14deg,
+        rgba(255, 214, 118, 0.34) 18deg,
+        transparent 24deg 42deg,
+        rgba(255, 214, 118, 0.28) 48deg,
+        transparent 56deg 78deg,
+        rgba(255, 214, 118, 0.3) 84deg,
+        transparent 94deg 120deg,
+        rgba(255, 214, 118, 0.24) 128deg,
+        transparent 138deg 172deg,
+        rgba(255, 214, 118, 0.3) 180deg,
+        transparent 188deg 218deg,
+        rgba(255, 214, 118, 0.28) 226deg,
+        transparent 234deg 268deg,
+        rgba(255, 214, 118, 0.32) 276deg,
+        transparent 286deg 318deg,
+        rgba(255, 214, 118, 0.26) 326deg,
+        transparent 360deg
+      );
+  }
+
+  /* Slim luxury gold progress bar */
+  .gold-progress-track {
+    background: rgba(182, 138, 56, 0.16);
+    border: 1px solid rgba(196, 158, 76, 0.35);
+  }
+
+  .dark .gold-progress-track {
+    background: rgba(10, 11, 14, 0.78);
+    border: 1px solid rgba(216, 178, 96, 0.35);
+    box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.65);
+  }
+
+  .gold-progress-fill {
+    background: linear-gradient(90deg, #b88a32 0%, #e5be62 60%, #fff2be 96%, #ffe38e 100%);
+    box-shadow: 0 0 10px rgba(240, 200, 102, 0.68);
+  }
+
+  /* Sleek gold-bordered sanctuary pill badges (inline title pill, year pill, count pill) */
+  .imperial-ribbon-pill {
+    background: linear-gradient(180deg, #fffdf7 0%, #f4ead2 100%);
+    border: 1px solid rgba(198, 158, 76, 0.72);
+    box-shadow: 0 2px 8px -3px rgba(130, 94, 24, 0.18);
+  }
+
+  .dark .imperial-ribbon-pill {
+    background: linear-gradient(180deg, #272219 0%, #191612 100%);
+    border: 1px solid rgba(226, 186, 98, 0.68);
+    box-shadow:
+      0 0 0 1px rgba(255, 240, 186, 0.1) inset,
+      0 2px 10px rgba(0, 0, 0, 0.5);
+  }
+
+  /* Delicate gold stardust sparkle */
+  .hero-sparkle {
+    position: absolute;
+    width: 5px;
+    height: 5px;
+    border-radius: 9999px;
+    background: #fff7d4;
+    box-shadow: 0 0 9px 2px rgba(255, 224, 134, 0.85), 0 0 20px 4px rgba(216, 177, 94, 0.4);
+    pointer-events: none;
+    animation: hero-twinkle 3.4s ease-in-out infinite;
+    z-index: 5;
+  }
+
+  @keyframes hero-twinkle {
+    0%, 100% { opacity: 0.3; transform: scale(0.75); }
+    50% { opacity: 1; transform: scale(1.2); }
   }
 }
 
 @layer utilities {
   .animate-fade-in {
-    animation: fade-in 0.2s ease-out forwards;
+    animation: fade-in 0.18s ease-out forwards;
   }
 
   .animate-fade-in-up {
-    animation: fade-in-up 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  }
-
-  .animate-float {
-    animation: float 6s ease-in-out infinite;
-  }
-
-  .animate-pulse-glow {
-    opacity: 0.75;
-  }
-
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-
-  @keyframes fade-in-up {
-    from {
-      opacity: 0;
-      transform: translateY(4px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  @keyframes slide-in-right {
-    from {
-      opacity: 0;
-      transform: translateX(6px);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(0);
-    }
-  }
-
-  @keyframes float {
-    0%, 100% {
-      transform: translateY(0);
-    }
-    50% {
-      transform: translateY(-3px);
-    }
-  }
-
-  .animate-slide-in-right {
-    animation: slide-in-right 0.2s ease-out forwards;
-  }
-
-  @keyframes zoom-in {
-    from {
-      opacity: 0;
-      transform: scale(0.95);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
-
-  @keyframes progress-shrink {
-    from {
-      transform: scaleX(1);
-    }
-    to {
-      transform: scaleX(0);
-    }
+    animation: fade-in-up 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 
   .animate-zoom-in {
     animation: zoom-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .animate-slide-in-right {
+    animation: slide-in-right 0.22s ease-out forwards;
   }
 
   .no-scrollbar {
@@ -156,37 +434,46 @@
     display: none;
   }
 
-  .glass-panel {
-    @apply bg-white/70 dark:bg-[#0B1121]/60 backdrop-blur-xl border border-white/20 dark:border-white/5;
-    box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.05);
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
 
-  .dark .glass-panel {
-    box-shadow: 0 4px 20px 0 rgba(0, 0, 0, 0.3);
+  @keyframes fade-in-up {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
-  .glass-panel-hover {
-    @apply transition-all duration-200 ease-out hover:border-blue-500/30 hover:bg-white/90 dark:hover:bg-[#0B1121]/90;
+  @keyframes slide-in-right {
+    from {
+      opacity: 0;
+      transform: translateX(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
   }
 
-  .glass-panel-hover:hover {
-    box-shadow: 0 6px 24px -4px rgba(59, 130, 246, 0.15);
+  @keyframes zoom-in {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
   }
 
-  .text-glow {
-    text-shadow: 0 0 12px rgba(59, 130, 246, 0.4);
-  }
-
-  .text-glow-rose {
-    text-shadow: 0 0 12px rgba(244, 63, 94, 0.4);
-  }
-
-  .text-glow-emerald {
-    text-shadow: 0 0 12px rgba(16, 185, 129, 0.4);
-  }
-
-  .mask-radial-gradient {
-    mask-image: radial-gradient(circle, black 0%, transparent 70%);
-    -webkit-mask-image: radial-gradient(circle, black 0%, transparent 70%);
+  @keyframes progress-shrink {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
   }
 }
