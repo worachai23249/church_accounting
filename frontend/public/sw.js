@@ -1,4 +1,4 @@
-self.addEventListener('install', (e) => {
+self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
@@ -42,7 +42,7 @@ self.addEventListener('notificationclick', function(event) {
   );
 });
 
-self.addEventListener('fetch', (event) => {
+self.addEventListener('fetch', () => {
   // จำเป็นต้องมีคำสั่งดักจับ Fetch เพื่อให้เบราว์เซอร์อย่าง Chrome 
   // ยอมรับว่าเป็นแอปพลิเคชัน (PWA) เต็มรูปแบบ และยอมให้ดาวน์โหลด
 });

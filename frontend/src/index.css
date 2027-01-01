@@ -42,30 +42,23 @@
     background-color: rgb(59 130 246);
   }
 
-  /* Login input: override browser autofill white background */
-  .login-input {
-    background-color: rgba(255, 255, 255, 0.04) !important;
-    color: white !important;
-  }
-
+  /* Login input: override browser autofill white background (light + dark aware) */
   .login-input:-webkit-autofill,
   .login-input:-webkit-autofill:hover,
   .login-input:-webkit-autofill:focus {
-    -webkit-box-shadow: 0 0 0px 1000px #0d1525 inset !important;
-    -webkit-text-fill-color: #e2e8f0 !important;
-    border-color: rgba(255, 255, 255, 0.12) !important;
-    caret-color: white;
+    -webkit-box-shadow: 0 0 0px 1000px #f8fafc inset !important;
+    -webkit-text-fill-color: #1e293b !important;
+    caret-color: #1e293b;
     transition: background-color 9999s ease-in-out 0s;
   }
 
-  .login-input::placeholder {
-    color: #475569;
-  }
-
-  .login-input:focus {
-    background-color: rgba(255, 255, 255, 0.06) !important;
-    border-color: rgba(59, 130, 246, 0.5) !important;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  .dark .login-input:-webkit-autofill,
+  .dark .login-input:-webkit-autofill:hover,
+  .dark .login-input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0px 1000px #060a13 inset !important;
+    -webkit-text-fill-color: #e2e8f0 !important;
+    caret-color: #e2e8f0;
+    transition: background-color 9999s ease-in-out 0s;
   }
 }
 
@@ -128,6 +121,39 @@
 
   .animate-slide-in-right {
     animation: slide-in-right 0.2s ease-out forwards;
+  }
+
+  @keyframes zoom-in {
+    from {
+      opacity: 0;
+      transform: scale(0.95);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes progress-shrink {
+    from {
+      transform: scaleX(1);
+    }
+    to {
+      transform: scaleX(0);
+    }
+  }
+
+  .animate-zoom-in {
+    animation: zoom-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 
   .glass-panel {

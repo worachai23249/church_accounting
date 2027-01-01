@@ -99,7 +99,7 @@ function doPost(e) {
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-900/50 dark:bg-[#060A13]/80 backdrop-blur-xl animate-fade-in font-sans">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-900/50 dark:bg-[#060A13]/80 backdrop-blur-xl animate-fade-in font-sans">
       <div className="glass-panel w-[95vw] sm:w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh] rounded-[24px] md:rounded-[36px] shadow-[0_0_50px_rgba(0,0,0,0.3)] animate-fade-in-up">
         
         {/* Header */}
@@ -167,7 +167,7 @@ function doPost(e) {
                 }`}
               >
                 {isUrlLocked ? <Lock size={12} /> : <Unlock size={12} />}
-                {isUrlLocked ? '🔒 ปลดล็อกเพื่อแก้ไข' : '🔓 ล็อกป้องกัน'}
+                {isUrlLocked ? 'ปลดล็อกเพื่อแก้ไข' : 'ล็อกป้องกัน'}
               </button>
             </div>
             
@@ -244,7 +244,7 @@ function doPost(e) {
               className="flex-1 min-w-[140px] py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-white font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50"
             >
               <Send size={14} className={isSendingTest ? 'animate-spin' : ''} />
-              <span>{isSendingTest ? 'กำลังทดสอบ...' : '🧪 ทดสอบส่งข้อความ'}</span>
+              <span>{isSendingTest ? 'กำลังทดสอบ...' : 'ทดสอบส่งข้อความ'}</span>
             </button>
 
             <button
@@ -254,7 +254,7 @@ function doPost(e) {
               className="flex-1 min-w-[180px] py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 active:scale-95 shadow-md shadow-emerald-500/20 disabled:opacity-50"
             >
               <MessageSquare size={14} className={isSendingSummary ? 'animate-spin' : ''} />
-              <span>{isSendingSummary ? 'กำลังส่ง...' : '📊 ส่งสรุปประจำเดือนนี้เข้า LINE'}</span>
+              <span>{isSendingSummary ? 'กำลังส่ง...' : 'ส่งสรุปประจำเดือนนี้เข้า LINE'}</span>
             </button>
           </div>
 

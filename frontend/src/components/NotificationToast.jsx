@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { X, TrendingUp, TrendingDown } from 'lucide-react';
 
 /* ── Single Toast Card ── */
@@ -6,15 +6,15 @@ function ToastCard({ toast, onDismiss }) {
   const [exiting, setExiting] = useState(false);
   const isIncome = toast.type === 'INCOME';
 
-  const dismiss = () => {
+  const dismiss = useCallback(() => {
     setExiting(true);
     setTimeout(() => onDismiss(toast.id), 350);
-  };
+  }, [onDismiss, toast.id]);
 
   useEffect(() => {
     const t = setTimeout(dismiss, 5000);
     return () => clearTimeout(t);
-  }, []);
+  }, [dismiss]);
 
   return (
     <div

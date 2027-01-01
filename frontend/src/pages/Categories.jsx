@@ -25,7 +25,7 @@ export default function Categories({ categories = [], transactions = [], handleO
           </div>
           <button
             onClick={handleOpenAddCategory}
-            className="group relative flex items-center justify-center space-x-3 bg-gradient-to-r from-[#60A5FA] to-[#A855F7] hover:from-[#3B82F6] hover:to-[#9333EA] text-white px-8 py-4 rounded-full font-black text-sm uppercase tracking-widest transition-all duration-300 shadow-[0_0_20px_rgba(168,85,247,0.4)] hover:shadow-[0_0_30px_rgba(168,85,247,0.6)] hover:-translate-y-1 active:scale-95 overflow-hidden w-full md:w-auto mt-4 md:mt-0 mt-3 md:mt-0"
+            className="group relative flex items-center justify-center space-x-3 bg-gradient-to-r from-[#60A5FA] to-[#A855F7] hover:from-[#3B82F6] hover:to-[#9333EA] text-white px-8 py-4 rounded-full font-black text-sm uppercase tracking-widest transition-all duration-300 shadow-[0_0_20px_rgba(168,85,247,0.4)] hover:shadow-[0_0_30px_rgba(168,85,247,0.6)] hover:-translate-y-1 active:scale-95 overflow-hidden w-full md:w-auto mt-3 md:mt-0"
           >
             <div className="absolute inset-0 bg-white/20 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700 ease-in-out"></div>
             <Plus size={18} className="group-hover:rotate-90 transition-transform duration-300 relative z-10" />

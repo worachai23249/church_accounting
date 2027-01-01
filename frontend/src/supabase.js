@@ -1,13 +1,20 @@
 import { createClient } from '@supabase/supabase-js';
+import { isCashFlowTransaction, isBankDeposited, withBankDepositTag } from './services/notificationService';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || 'https://trrcywwzljjtpzynejrk.supabase.co';
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || 'sb_publishable_0loAO_PKoZ0u1tvMMEmdHA_3oST-XxR';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-// Push notification via OneSignal
+// Push notification via OneSignal (respects notification enabled toggle in localStorage)
 export async function sendOneSignalPush(title, message) {
   try {
+    const saved = localStorage.getItem('hwp_notification_settings');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed.enabled === false || parsed.notify_all === false) return;
+    }
+
     const appId = "39818e43-6833-4b71-8add-d96a5df08fb8";
     const restApiKey = "os_v2_app_hgay4q3ignfxdcw53fvf34epxdfgfbu5c4veez4zdaxnqvtsqnrfzo3wynkvqtsmoxwzabytqwkgpirzav5yteswolq7qpv7qmnckqi";
 
@@ -32,17 +39,29 @@ export async function sendOneSignalPush(title, message) {
 // ========== TRANSACTIONS ==========
 
 export async function getTransactions() {
-  const { data, error } = await supabase
-    .from('transactions')
-    .select('*')
-    .order('transaction_date', { ascending: false })
-    .order('id', { ascending: false });
+  const PAGE_SIZE = 1000;
+  const allRows = [];
+  let from = 0;
 
-  if (error) {
-    console.error("Error fetching transactions:", error);
-    return [];
+  while (true) {
+    const { data, error } = await supabase
+      .from('transactions')
+      .select('*')
+      .order('transaction_date', { ascending: false })
+      .order('id', { ascending: false })
+      .range(from, from + PAGE_SIZE - 1);
+
+    if (error) {
+      console.error("Error fetching transactions:", error);
+      return allRows;
+    }
+    if (!data || data.length === 0) break;
+    allRows.push(...data);
+    if (data.length < PAGE_SIZE) break;
+    from += PAGE_SIZE;
   }
-  return data || [];
+
+  return allRows;
 }
 
 export async function getNewTransactions(lastId) {
@@ -150,6 +169,50 @@ export async function updateTransaction(id, tx) {
     return { status: 'error', message: error.message };
   }
   return { status: 'success', message: 'ข้อมูลรายการถูกอัปเดตเรียบร้อยแล้ว', data };
+}
+
+export async function setTransactionsBankStatus(txList, deposited) {
+  const targets = (txList || []).filter((t) => {
+    if (!isCashFlowTransaction(t)) return false;
+    return isBankDeposited(t) !== deposited;
+  });
+
+  if (targets.length === 0) {
+    return { status: 'success', updatedCount: 0, updatedRows: [] };
+  }
+
+  const results = await Promise.all(
+    targets.map(async (t) => {
+      const nextNote = withBankDepositTag(t.note, deposited);
+      const { data, error } = await supabase
+        .from('transactions')
+        .update({ note: nextNote })
+        .eq('id', t.id)
+        .select('id, note');
+
+      if (error) return { error, id: t.id };
+      return { row: data && data[0] ? data[0] : { id: t.id, note: nextNote } };
+    })
+  );
+
+  const firstError = results.find((r) => r.error);
+  const updatedRows = results.filter((r) => r.row).map((r) => r.row);
+
+  if (firstError) {
+    console.error('Error updating bank deposit status:', firstError.error);
+    return {
+      status: 'error',
+      message: firstError.error.message || 'อัปเดตสถานะธนาคารไม่สำเร็จ',
+      updatedCount: updatedRows.length,
+      updatedRows
+    };
+  }
+
+  return {
+    status: 'success',
+    updatedCount: updatedRows.length,
+    updatedRows
+  };
 }
 
 export async function deleteTransaction(id) {

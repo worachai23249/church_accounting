@@ -1,18 +1,24 @@
-import { useState, useRef } from 'react';
-import { addTransaction } from '../supabase';
-import { isInKindTransaction, cleanTransactionNote } from '../services/notificationService';
-import { Plus, Edit, Trash2, Image as ImageIcon, Database, Filter, Download, Upload, FileSpreadsheet, Gift } from 'lucide-react';
+import { useState } from 'react';
+import { isInKindTransaction, isCashFlowTransaction, isBankDeposited, cleanTransactionNote } from '../services/notificationService';
+import { Plus, Edit, Trash2, Image as ImageIcon, Database, Filter, Download, Search, X } from 'lucide-react';
 import Papa from 'papaparse';
 
 export default function Record({ transactions, formatThaiDate, fmt, handleViewImage, handleOpenAddTransaction, handleOpenEditTransaction, handleDeleteTransaction }) {
   const [filterType, setFilterType] = useState('ALL');
-  const fileInputRef = useRef(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
+  const normalizedQuery = searchQuery.trim().toLowerCase();
   const filteredTransactions = transactions.filter(t => {
-    if (filterType === 'ALL') return true;
-    if (filterType === 'IN_KIND') return isInKindTransaction(t);
-    if (filterType === 'INCOME') return t.type === 'INCOME' && !isInKindTransaction(t);
-    return t.type === filterType;
+    if (filterType === 'IN_KIND' && !isInKindTransaction(t)) return false;
+    if (filterType === 'INCOME' && !(t.type === 'INCOME' && !isInKindTransaction(t))) return false;
+    if (filterType === 'EXPENSE' && t.type !== 'EXPENSE') return false;
+    if (!normalizedQuery) return true;
+    const desc = (t.description || '').toLowerCase();
+    const note = cleanTransactionNote(t.note).toLowerCase();
+    const dateStr = (t.transaction_date || '').toLowerCase();
+    const thaiDate = (formatThaiDate ? formatThaiDate(t.transaction_date) : '').toLowerCase();
+    const amountStr = String(t.amount || '');
+    return desc.includes(normalizedQuery) || note.includes(normalizedQuery) || dateStr.includes(normalizedQuery) || thaiDate.includes(normalizedQuery) || amountStr.includes(normalizedQuery);
   });
 
   // ========== ฟังก์ชัน Export ข้อมูล (ดาวน์โหลดเป็น CSV) ==========
@@ -22,91 +28,27 @@ export default function Record({ transactions, formatThaiDate, fmt, handleViewIm
       return;
     }
 
-    // แปลงข้อมูลเพื่อส่งออก (เอาพวก ID หรือ Field ที่ไม่จำเป็นออก)
     const exportData = filteredTransactions.map(t => ({
-      วันที่: new Date(t.transaction_date).toLocaleDateString('th-TH'),
-      ประเภท: t.type === 'INCOME' ? 'รายรับ' : 'รายจ่าย',
+      วันที่: formatThaiDate(t.transaction_date),
+      ประเภท: isInKindTransaction(t) ? 'ถวายสิ่งของ/จ่ายให้' : (t.type === 'INCOME' ? 'รายรับ' : 'รายจ่าย'),
       หมวดหมู่: t.description,
       จำนวนเงิน: Number(t.amount).toFixed(2),
-      หมายเหตุ: t.note || '',
+      สถานะธนาคาร: isCashFlowTransaction(t) ? (isBankDeposited(t) ? 'เข้าธนาคารแล้ว' : 'ยังไม่เข้าธนาคาร') : '-',
+      หมายเหตุ: cleanTransactionNote(t.note),
       รูปภาพ: t.image_url ? '[มีรูปภาพแนบ]' : '-'
     }));
 
-    // แปลง Object เป็นโครงสร้าง CSV (รองรับภาษาไทย)
     const csv = Papa.unparse(exportData);
-    // เติม BOM เพื่อให้ Excel ภาษาไทยอ่านออก ไม่เป็นต่างดาว
     const csvData = new Blob(["\ufeff" + csv], { type: 'text/csv;charset=utf-8;' });
+    const now = new Date();
+    const localDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
-    // สร้างลิงก์ลับเพื่อสั่งให้เบราว์เซอร์ดาวน์โหลด
     const link = document.createElement('a');
     link.href = URL.createObjectURL(csvData);
-    link.setAttribute('download', `worship_data_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `worship_data_${localDate}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-  };
-
-  // ========== ฟังก์ชัน Import ข้อมูล (อัปโหลดจาก CSV) ==========
-  const handleImportCSV = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-
-    Papa.parse(file, {
-      header: true,
-      skipEmptyLines: true,
-      complete: async (results) => {
-        const data = results.data;
-        if (data.length === 0) {
-          alert("ไม่พบข้อมูลในไฟล์ หรือไฟล์ผิดรูปแบบ");
-          return;
-        }
-
-        // แปลงหัวตารางภาษาไทยกลับเป็นรูปแบบที่ฐานข้อมูลเราต้องการ
-        const formattedData = data.map(row => {
-          // พยายามแปลงวันที่ให้เป็น YYYY-MM-DD
-          let dateStr = row['วันที่'] || new Date().toISOString().split('T')[0];
-          // เผื่อคนพิมพ์วันที่ไทยมา เช่น 28/2/2569
-          if (dateStr.includes('/')) {
-            const parts = dateStr.split('/');
-            if (parts.length === 3) {
-              // สมมติว่ารูปแบบเป็น DD/MM/YYYY(ค.ศ.) แต่ถ้าเป็น พ.ศ. เอามาลบ 543
-              let year = parseInt(parts[2]);
-              if (year > 2500) year -= 543;
-              dateStr = `${year}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
-            }
-          }
-
-          return {
-            transaction_date: dateStr,
-            type: row['ประเภท'] === 'รายรับ' ? 'INCOME' : 'EXPENSE',
-            description: row['หมวดหมู่'] || 'Uncategorized',
-            amount: parseFloat(row['จำนวนเงิน']?.toString().replace(/,/g, '') || 0),
-            note: row['หมายเหตุ'] || '',
-            image_url: null // ไม่รองรับการนำเข้ารูปจาก Excel เพราะยาวเกินไป
-          };
-        });
-
-        // ส่งข้อมูลทั้งก้อนไปให้ Supabase ทีเดียว
-        try {
-          const resData = await addTransaction(formattedData);
-          if (resData.status === 'success') {
-            alert(resData.message);
-            window.location.reload();
-          } else {
-            alert("เกิดข้อผิดพลาด: " + resData.message);
-          }
-        } catch (err) {
-          console.error(err);
-          alert("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์");
-        }
-
-        // ล้างอินพุตเพื่อให้เลือกไฟล์เดิมใหม่ได้ถ้ามีแก้
-        e.target.value = null;
-      },
-      error: (error) => {
-        alert("อ่านไฟล์ไม่สำเร็จ: " + error.message);
-      }
-    });
   };
 
   return (
@@ -142,24 +84,46 @@ export default function Record({ transactions, formatThaiDate, fmt, handleViewIm
         </div>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex bg-white/70 dark:bg-[#0B1121]/60 backdrop-blur-md border border-white/20 dark:border-white/5 rounded-[20px] p-1 mb-6 max-w-xl shadow-sm animate-fade-in-up">
-        <button onClick={() => setFilterType('ALL')} className={`group flex-1 py-2.5 rounded-[16px] text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all duration-200 ${filterType === 'ALL' ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-sm' : 'text-slate-500 dark:text-[#94A3B8] hover:text-slate-800 dark:hover:text-white'}`}>
-          <Filter size={12} className={filterType === 'ALL' ? 'text-white' : 'text-slate-400 group-hover:text-blue-500'} />
-          ทั้งหมด
-        </button>
-        <button onClick={() => setFilterType('INCOME')} className={`flex-1 py-2.5 rounded-[16px] text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all duration-200 ${filterType === 'INCOME' ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-sm' : 'text-slate-500 dark:text-[#94A3B8] hover:text-emerald-500'}`}>
-          <span className={`w-1.5 h-1.5 rounded-full ${filterType === 'INCOME' ? 'bg-white' : 'bg-emerald-500'}`}></span>
-          รายรับ
-        </button>
-        <button onClick={() => setFilterType('EXPENSE')} className={`flex-1 py-2.5 rounded-[16px] text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all duration-200 ${filterType === 'EXPENSE' ? 'bg-gradient-to-r from-rose-500 to-rose-600 text-white shadow-sm' : 'text-slate-500 dark:text-[#94A3B8] hover:text-rose-500'}`}>
-          <span className={`w-1.5 h-1.5 rounded-full ${filterType === 'EXPENSE' ? 'bg-white' : 'bg-rose-500'}`}></span>
-          รายจ่าย
-        </button>
-        <button onClick={() => setFilterType('IN_KIND')} className={`flex-1 py-2.5 rounded-[16px] text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all duration-200 ${filterType === 'IN_KIND' ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm shadow-purple-500/20' : 'text-slate-500 dark:text-[#94A3B8] hover:text-purple-500'}`}>
-          <span className={`w-1.5 h-1.5 rounded-full ${filterType === 'IN_KIND' ? 'bg-white' : 'bg-purple-500'}`}></span>
-          🎁 สิ่งของ
-        </button>
+      {/* Filter Tabs & Search */}
+      <div className="flex flex-col md:flex-row md:items-center gap-3 mb-6 animate-fade-in-up">
+        <div className="flex bg-white/70 dark:bg-[#0B1121]/60 backdrop-blur-md border border-white/20 dark:border-white/5 rounded-[20px] p-1 flex-1 max-w-xl shadow-sm">
+          <button onClick={() => setFilterType('ALL')} className={`group flex-1 py-2.5 rounded-[16px] text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all duration-200 ${filterType === 'ALL' ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-sm' : 'text-slate-500 dark:text-[#94A3B8] hover:text-slate-800 dark:hover:text-white'}`}>
+            <Filter size={12} className={filterType === 'ALL' ? 'text-white' : 'text-slate-400 group-hover:text-blue-500'} />
+            ทั้งหมด
+          </button>
+          <button onClick={() => setFilterType('INCOME')} className={`flex-1 py-2.5 rounded-[16px] text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all duration-200 ${filterType === 'INCOME' ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-sm' : 'text-slate-500 dark:text-[#94A3B8] hover:text-emerald-500'}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${filterType === 'INCOME' ? 'bg-white' : 'bg-emerald-500'}`}></span>
+            รายรับ
+          </button>
+          <button onClick={() => setFilterType('EXPENSE')} className={`flex-1 py-2.5 rounded-[16px] text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all duration-200 ${filterType === 'EXPENSE' ? 'bg-gradient-to-r from-rose-500 to-rose-600 text-white shadow-sm' : 'text-slate-500 dark:text-[#94A3B8] hover:text-rose-500'}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${filterType === 'EXPENSE' ? 'bg-white' : 'bg-rose-500'}`}></span>
+            รายจ่าย
+          </button>
+          <button onClick={() => setFilterType('IN_KIND')} className={`flex-1 py-2.5 rounded-[16px] text-[10px] font-black uppercase tracking-widest flex items-center justify-center gap-1.5 transition-all duration-200 ${filterType === 'IN_KIND' ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm shadow-purple-500/20' : 'text-slate-500 dark:text-[#94A3B8] hover:text-purple-500'}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${filterType === 'IN_KIND' ? 'bg-white' : 'bg-purple-500'}`}></span>
+            🎁 สิ่งของ
+          </button>
+        </div>
+        <div className="relative flex-1 md:max-w-xs">
+          <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="ค้นหาหมวดหมู่ หมายเหตุ วันที่ ยอด..."
+            className="w-full pl-11 pr-9 py-2.5 rounded-[18px] bg-white/70 dark:bg-[#0B1121]/60 border border-slate-200/70 dark:border-white/10 text-xs font-bold text-slate-800 dark:text-white placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              aria-label="ล้างคำค้นหา"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Premium Card Grid — All screens */}

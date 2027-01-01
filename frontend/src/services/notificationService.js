@@ -116,7 +116,9 @@ export async function sendPlatformMessage(messageText, rawData = {}) {
   return results;
 }
 
-// ========== In-Kind (สิ่งของ/จ่ายให้) Helpers ==========
+// ========== In-Kind (สิ่งของ/จ่ายให้) & Bank Deposit Helpers ==========
+export const BANK_DEPOSITED_TAG = '[เข้าธนาคารแล้ว]';
+
 export function isInKindTransaction(tx) {
   if (!tx || tx.type !== 'INCOME') return false;
   const note = (tx.note || '').trim();
@@ -127,12 +129,34 @@ export function isCashTransaction(tx) {
   return !isInKindTransaction(tx);
 }
 
+export function isCashFlowTransaction(tx) {
+  if (!tx) return false;
+  return tx.type === 'EXPENSE' || (tx.type === 'INCOME' && isCashTransaction(tx));
+}
+
+export function isBankDeposited(tx) {
+  if (!tx) return false;
+  const note = (tx.note || '').trim();
+  return note.includes(BANK_DEPOSITED_TAG);
+}
+
+export function withBankDepositTag(note, deposited) {
+  const withoutTag = (note || '')
+    .replace(/\[เข้าธนาคารแล้ว\]/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  if (!deposited) return withoutTag;
+  return withoutTag ? `${BANK_DEPOSITED_TAG} ${withoutTag}` : BANK_DEPOSITED_TAG;
+}
+
 export function cleanTransactionNote(note) {
   if (!note) return '';
   return note
     .replace(/\[สิ่งของ\/จ่ายให้\]/g, '')
     .replace(/\[ถวายสิ่งของ\]/g, '')
     .replace(/\[IN_KIND\]/g, '')
+    .replace(/\[เข้าธนาคารแล้ว\]/g, '')
+    .replace(/\s{2,}/g, ' ')
     .trim();
 }
 
@@ -155,8 +179,13 @@ export async function sendTransactionNotification(tx, actionType = 'ADD') {
   
   let dateFormatted = tx.transaction_date;
   try {
-    dateFormatted = new Date(tx.transaction_date).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
-  } catch (e) {}
+    const parsed = new Date(tx.transaction_date);
+    if (!Number.isNaN(parsed.getTime())) {
+      dateFormatted = parsed.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+  } catch (err) {
+    console.warn('Invalid transaction date:', err);
+  }
 
   const msg = [
     actionTitle,

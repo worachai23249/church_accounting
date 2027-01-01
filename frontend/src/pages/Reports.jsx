@@ -1,28 +1,68 @@
-import { useState, useRef } from 'react';
-import { addTransaction } from '../supabase';
-import { sendMonthlySummaryNotification, isCashTransaction, isInKindTransaction, cleanTransactionNote } from '../services/notificationService';
+import { useState } from 'react';
+import { sendMonthlySummaryNotification, isCashTransaction, isCashFlowTransaction, isBankDeposited, isInKindTransaction, cleanTransactionNote } from '../services/notificationService';
+import AllTimeBalanceCard from '../components/AllTimeBalanceCard';
 
-import { ChevronLeft, ChevronRight, TrendingUp, TrendingDown, Wallet, Activity, ArrowLeft, Edit, Trash2, Image as ImageIcon, PieChart as PieIcon, LineChart, Download, Upload, Calendar, CalendarDays, CheckCircle2, ChevronDown, ListFilter, ArrowRight, MessageSquare, Gift } from 'lucide-react';
+import { ChevronLeft, ChevronRight, TrendingUp, TrendingDown, Wallet, Activity, ArrowLeft, Edit, Trash2, Image as ImageIcon, PieChart as PieIcon, LineChart, Download, Calendar, CalendarDays, CheckCircle2, ArrowRight, MessageSquare, Building2, RotateCcw } from 'lucide-react';
 import Papa from 'papaparse';
-import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Cell, ReferenceLine } from 'recharts';
+import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Cell } from 'recharts';
+
+const round2 = (n) => {
+  const r = Math.round((Number(n) || 0) * 100) / 100;
+  return Object.is(r, -0) ? 0 : r;
+};
+
+const getLocalDateSuffix = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 const MONTHS_TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const FULL_MONTHS_TH = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 
-export default function Reports({ transactions, fmt, formatThaiDate, handleViewImage, handleOpenEditTransaction, handleDeleteTransaction, isLoggedIn = true }) {
+export default function Reports({
+  transactions,
+  fmt,
+  formatThaiDate,
+  handleViewImage,
+  handleOpenEditTransaction,
+  handleDeleteTransaction,
+  handleSetWeekBankStatus,
+  isLoggedIn = false,
+  selectedMonthDetail: controlledMonthDetail,
+  onSelectMonth,
+  selectedWeek: controlledWeek,
+  onSelectWeek,
+}) {
   const currentMonthNum = new Date().getMonth() + 1;
   const currentYearNum = new Date().getFullYear();
 
   const [selectedYear, setSelectedYear] = useState(currentYearNum);
-  const [selectedMonthDetail, setSelectedMonthDetail] = useState(null);
-  const [selectedWeek, setSelectedWeek] = useState('all'); // 'all' or 1, 2, 3, 4, 5
+  const [localMonthDetail, setLocalMonthDetail] = useState(null);
+  const [localWeek, setLocalWeek] = useState('all'); // 'all' or 1, 2, 3, 4, 5
+  const selectedMonthDetail = controlledMonthDetail !== undefined ? controlledMonthDetail : localMonthDetail;
+  const selectedWeek = controlledWeek !== undefined ? controlledWeek : localWeek;
+  const setSelectedMonthDetail = (val, replace = false) => {
+    if (onSelectMonth) {
+      onSelectMonth(val, replace);
+    } else {
+      setLocalMonthDetail(val);
+      if (val === null) setLocalWeek('all');
+    }
+  };
+  const setSelectedWeek = (val) => {
+    if (onSelectWeek) {
+      onSelectWeek(val);
+    } else {
+      setLocalWeek(val);
+    }
+  };
   const [detailFilterType, setDetailFilterType] = useState('ALL'); // 'ALL' | 'INCOME' | 'EXPENSE' | 'IN_KIND'
-  const fileInputRef = useRef(null);
+  const [updatingWeekKey, setUpdatingWeekKey] = useState(null);
 
   const reportTransactions = transactions.filter(t => t.transaction_date.startsWith(selectedYear.toString()));
-  const reportYearlyIncome = reportTransactions.filter(t => t.type === 'INCOME' && isCashTransaction(t)).reduce((sum, t) => sum + parseFloat(t.amount), 0);
-  const reportYearlyExpense = reportTransactions.filter(t => t.type === 'EXPENSE').reduce((sum, t) => sum + parseFloat(t.amount), 0);
-  const reportYearlyBalance = reportYearlyIncome - reportYearlyExpense;
+  const reportYearlyIncome = round2(reportTransactions.filter(t => t.type === 'INCOME' && isCashTransaction(t)).reduce((sum, t) => sum + parseFloat(t.amount || 0), 0));
+  const reportYearlyExpense = round2(reportTransactions.filter(t => t.type === 'EXPENSE').reduce((sum, t) => sum + parseFloat(t.amount || 0), 0));
+  const reportYearlyBalance = round2(reportYearlyIncome - reportYearlyExpense);
   const reportSavingsRate = reportYearlyIncome > 0 ? ((reportYearlyBalance / reportYearlyIncome) * 100).toFixed(1) : 0;
 
   const reportMonthlyStats = MONTHS_TH.map((monthName, index) => {
@@ -31,19 +71,37 @@ export default function Reports({ transactions, fmt, formatThaiDate, handleViewI
     let inc = 0, exp = 0;
     monthTx.forEach(t => { 
       if (t.type === 'INCOME') {
-        if (isCashTransaction(t)) inc += parseFloat(t.amount);
+        if (isCashTransaction(t)) inc += parseFloat(t.amount || 0);
       } else {
-        exp += parseFloat(t.amount);
+        exp += parseFloat(t.amount || 0);
       }
     });
-    const net = inc - exp;
+    inc = round2(inc);
+    exp = round2(exp);
+    const cashTxs = monthTx.filter(t => isCashFlowTransaction(t));
+    const depositedCount = cashTxs.filter(t => isBankDeposited(t)).length;
+    const pendingCount = cashTxs.length - depositedCount;
+    const bankStatus = cashTxs.length === 0
+      ? 'NONE'
+      : depositedCount === cashTxs.length
+        ? 'DEPOSITED'
+        : depositedCount === 0
+          ? 'PENDING'
+          : 'PARTIAL';
+    const net = round2(inc - exp);
     return { 
+      monthNum: index + 1,
       name: monthName, 
       income: inc, 
       expense: exp, 
       balance: net,
       displayBalance: Math.abs(net),
-      isNegative: net < 0
+      isNegative: net < 0,
+      transactions: monthTx,
+      cashCount: cashTxs.length,
+      depositedCount,
+      pendingCount,
+      bankStatus
     };
   });
 
@@ -108,12 +166,14 @@ const FULL_DAY_NAMES_TH = ['วันอาทิตย์', 'วันจัน
       let exp = 0;
       txs.forEach(t => {
         if (t.type === 'INCOME') {
-          if (isCashTransaction(t)) inc += parseFloat(t.amount);
+          if (isCashTransaction(t)) inc += parseFloat(t.amount || 0);
         } else {
-          exp += parseFloat(t.amount);
+          exp += parseFloat(t.amount || 0);
         }
       });
-      const bal = inc - exp;
+      inc = round2(inc);
+      exp = round2(exp);
+      const bal = round2(inc - exp);
 
       const shortRangeText = currentStart === currentEnd
         ? `${currentStart} ${MONTHS_TH[selectedMonthDetail - 1]} (${startDayName})`
@@ -122,6 +182,17 @@ const FULL_DAY_NAMES_TH = ['วันอาทิตย์', 'วันจัน
       const fullRangeText = currentStart === currentEnd
         ? `${FULL_DAY_NAMES_TH[startDayOfWeek]}ที่ ${currentStart} ${FULL_MONTHS_TH[selectedMonthDetail - 1]} ${selectedYear}`
         : `วันที่ ${currentStart} (${startDayName}) - ${currentEnd} (${endDayName}) ${FULL_MONTHS_TH[selectedMonthDetail - 1]} ${selectedYear}`;
+
+      const cashTxs = txs.filter(t => isCashFlowTransaction(t));
+      const depositedCount = cashTxs.filter(t => isBankDeposited(t)).length;
+      const pendingCount = cashTxs.length - depositedCount;
+      const bankStatus = cashTxs.length === 0
+        ? 'NONE'
+        : depositedCount === cashTxs.length
+          ? 'DEPOSITED'
+          : depositedCount === 0
+            ? 'PENDING'
+            : 'PARTIAL';
 
       computedWeeks.push({
         weekNum: weekIndex,
@@ -139,7 +210,11 @@ const FULL_DAY_NAMES_TH = ['วันอาทิตย์', 'วันจัน
         income: inc,
         expense: exp,
         balance: bal,
-        count: txs.length
+        count: txs.length,
+        cashCount: cashTxs.length,
+        depositedCount,
+        pendingCount,
+        bankStatus
       });
 
       currentStart = currentEnd + 1;
@@ -152,12 +227,14 @@ const FULL_DAY_NAMES_TH = ['วันอาทิตย์', 'วันจัน
       activeTransactions = allMonthTransactions;
       allMonthTransactions.forEach(t => {
         if (t.type === 'INCOME') {
-          if (isCashTransaction(t)) activeIncome += parseFloat(t.amount);
+          if (isCashTransaction(t)) activeIncome += parseFloat(t.amount || 0);
         } else {
-          activeExpense += parseFloat(t.amount);
+          activeExpense += parseFloat(t.amount || 0);
         }
       });
-      activeBalance = activeIncome - activeExpense;
+      activeIncome = round2(activeIncome);
+      activeExpense = round2(activeExpense);
+      activeBalance = round2(activeIncome - activeExpense);
       activeLabel = `ทั้งเดือน${detailMonthName}`;
       activeDateRangeSubtitle = `1 - ${totalDaysInMonth} ${detailMonthName} ${selectedYear}`;
     } else {
@@ -179,11 +256,12 @@ const FULL_DAY_NAMES_TH = ['วันอาทิตย์', 'วันจัน
     }
 
     const exportData = txList.map(t => ({
-      วันที่: new Date(t.transaction_date).toLocaleDateString('th-TH'),
-      ประเภท: t.type === 'INCOME' ? 'รายรับ' : 'รายจ่าย',
+      วันที่: formatThaiDate(t.transaction_date),
+      ประเภท: isInKindTransaction(t) ? 'ถวายสิ่งของ/จ่ายให้' : (t.type === 'INCOME' ? 'รายรับ' : 'รายจ่าย'),
       หมวดหมู่: t.description,
       จำนวนเงิน: Number(t.amount).toFixed(2),
-      หมายเหตุ: t.note || '',
+      สถานะธนาคาร: isCashFlowTransaction(t) ? (isBankDeposited(t) ? 'เข้าธนาคารแล้ว' : 'ยังไม่เข้าธนาคาร') : '-',
+      หมายเหตุ: cleanTransactionNote(t.note),
       รูปภาพ: t.image_url ? '[มีรูปภาพแนบ]' : '-'
     }));
 
@@ -192,67 +270,74 @@ const FULL_DAY_NAMES_TH = ['วันอาทิตย์', 'วันจัน
 
     const link = document.createElement('a');
     link.href = URL.createObjectURL(csvData);
-    link.setAttribute('download', `${filename}_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `${filename}_${getLocalDateSuffix()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
 
-  // ========== Import CSV function ==========
-  const handleImportCSV = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+  // อนุญาตให้กดนำเข้าธนาคารทั้งที่ยอดติดลบได้เฉพาะปี 2026 (ปีที่แล้ว) เท่านั้น
+  const isNegativeDepositBlocked = (balance) => balance < 0 && selectedYear > 2026;
 
-    Papa.parse(file, {
-      header: true,
-      skipEmptyLines: true,
-      complete: async (results) => {
-        const data = results.data;
-        if (data.length === 0) {
-          alert("ไม่พบข้อมูลในไฟล์ หรือไฟล์ผิดรูปแบบ");
-          return;
-        }
+  // ========== Bank deposit toggle handler for a week ==========
+  const handleToggleWeekBank = async (weekObj, deposited, e) => {
+    if (e) e.stopPropagation();
+    if (!weekObj || !handleSetWeekBankStatus || !isLoggedIn) return;
+    if (weekObj.cashCount === 0) return;
 
-        const formattedData = data.map(row => {
-          let dateStr = row['วันที่'] || new Date().toISOString().split('T')[0];
-          if (dateStr.includes('/')) {
-            const parts = dateStr.split('/');
-            if (parts.length === 3) {
-              let year = parseInt(parts[2]);
-              if (year > 2500) year -= 543;
-              dateStr = `${year}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
-            }
-          }
+    if (!deposited) {
+      const ok = window.confirm(`ต้องการยกเลิกสถานะเข้าธนาคารของ${weekObj.title} (${detailMonthName} ${selectedYear}) ใช่หรือไม่?\nยอดจะถูกย้ายกลับไปที่กล่อง "ยังไม่ได้เข้าธนาคาร"`);
+      if (!ok) return;
+    } else if (isNegativeDepositBlocked(weekObj.balance)) {
+      alert(`ไม่สามารถนำเข้าธนาคารได้ เนื่องจาก${weekObj.title} มียอดสุทธิติดลบ (-฿${fmt(Math.abs(weekObj.balance))})`);
+      return;
+    } else if (weekObj.balance < 0) {
+      const ok = window.confirm(`${weekObj.title} มียอดสุทธิติดลบ (-฿${fmt(Math.abs(weekObj.balance))})\nต้องการทำเครื่องหมายว่าเข้าธนาคารแล้วหรือไม่?`);
+      if (!ok) return;
+    }
 
-          return {
-            transaction_date: dateStr,
-            type: row['ประเภท'] === 'รายรับ' ? 'INCOME' : 'EXPENSE',
-            description: row['หมวดหมู่'] || 'Uncategorized',
-            amount: parseFloat(row['จำนวนเงิน']?.toString().replace(/,/g, '') || 0),
-            note: row['หมายเหตุ'] || '',
-            image_url: null
-          };
-        });
+    const weekKey = `week-${selectedYear}-${selectedMonthDetail}-${weekObj.weekNum}`;
+    setUpdatingWeekKey(weekKey);
+    try {
+      await handleSetWeekBankStatus(
+        weekObj.transactions,
+        deposited,
+        `${weekObj.title} (${detailMonthName} ${selectedYear})`
+      );
+    } finally {
+      setUpdatingWeekKey(null);
+    }
+  };
 
-        try {
-          const resData = await addTransaction(formattedData);
-          if (resData.status === 'success') {
-            alert(resData.message);
-            window.location.reload();
-          } else {
-            alert("เกิดข้อผิดพลาด: " + resData.message);
-          }
-        } catch (err) {
-          console.error(err);
-          alert("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์");
-        }
+  // ========== Bank deposit toggle handler for a full month ==========
+  const handleToggleMonthBank = async (monthObj, deposited, e) => {
+    if (e) e.stopPropagation();
+    if (!monthObj || !handleSetWeekBankStatus || !isLoggedIn) return;
+    if (monthObj.cashCount === 0) return;
 
-        e.target.value = null;
-      },
-      error: (error) => {
-        alert("อ่านไฟล์ไม่สำเร็จ: " + error.message);
-      }
-    });
+    const fullMonthName = FULL_MONTHS_TH[monthObj.monthNum - 1];
+    if (!deposited) {
+      const ok = window.confirm(`ต้องการยกเลิกสถานะเข้าธนาคารของเดือน${fullMonthName} ${selectedYear} ใช่หรือไม่?\nยอดจะถูกย้ายกลับไปที่กล่อง "ยังไม่ได้เข้าธนาคาร"`);
+      if (!ok) return;
+    } else if (isNegativeDepositBlocked(monthObj.balance)) {
+      alert(`ไม่สามารถนำเข้าธนาคารได้ เนื่องจากเดือน${fullMonthName} ${selectedYear} มียอดสุทธิติดลบ (-฿${fmt(Math.abs(monthObj.balance))})`);
+      return;
+    } else if (monthObj.balance < 0) {
+      const ok = window.confirm(`เดือน${fullMonthName} ${selectedYear} มียอดสุทธิติดลบ (-฿${fmt(Math.abs(monthObj.balance))})\nต้องการทำเครื่องหมายว่าเข้าธนาคารแล้วหรือไม่?`);
+      if (!ok) return;
+    }
+
+    const monthKey = `month-${selectedYear}-${monthObj.monthNum}`;
+    setUpdatingWeekKey(monthKey);
+    try {
+      await handleSetWeekBankStatus(
+        monthObj.transactions,
+        deposited,
+        `เดือน${fullMonthName} ${selectedYear}`
+      );
+    } finally {
+      setUpdatingWeekKey(null);
+    }
   };
 
   // --- Render Month Details View ---
@@ -271,7 +356,7 @@ const FULL_DAY_NAMES_TH = ['วันอาทิตย์', 'วันจัน
             {/* Top Row: Back button + Title */}
             <div className="flex items-center gap-3">
               <button 
-                onClick={() => { setSelectedMonthDetail(null); setSelectedWeek('all'); }} 
+                onClick={() => setSelectedMonthDetail(null)} 
                 className="w-10 h-10 sm:w-12 sm:h-12 bg-white/80 dark:bg-[#0B1121]/70 backdrop-blur-md border border-slate-200 dark:border-white/10 rounded-2xl flex items-center justify-center text-slate-600 dark:text-[#94A3B8] hover:text-blue-500 dark:hover:text-blue-400 hover:scale-105 active:scale-95 transition-all duration-200 shadow-sm shrink-0"
                 title="กลับไปหน้ารวม 12 เดือน"
               >
@@ -301,7 +386,7 @@ const FULL_DAY_NAMES_TH = ['วันอาทิตย์', 'วันจัน
               <div className="glass-panel p-1 rounded-2xl flex items-center justify-between sm:justify-start shadow-sm shrink-0">
                 <button
                   disabled={selectedMonthDetail <= 1}
-                  onClick={() => { setSelectedMonthDetail(m => m - 1); setSelectedWeek('all'); }}
+                  onClick={() => setSelectedMonthDetail(selectedMonthDetail - 1, true)}
                   className={`p-2 rounded-xl transition-all ${selectedMonthDetail <= 1 ? 'opacity-30 cursor-not-allowed text-slate-400' : 'text-slate-600 dark:text-slate-300 hover:text-blue-500 hover:bg-slate-100 dark:hover:bg-white/5'}`}
                   title="เดือนก่อนหน้า"
                 >
@@ -312,7 +397,7 @@ const FULL_DAY_NAMES_TH = ['วันอาทิตย์', 'วันจัน
                 </span>
                 <button
                   disabled={selectedMonthDetail >= 12}
-                  onClick={() => { setSelectedMonthDetail(m => m + 1); setSelectedWeek('all'); }}
+                  onClick={() => setSelectedMonthDetail(selectedMonthDetail + 1, true)}
                   className={`p-2 rounded-xl transition-all ${selectedMonthDetail >= 12 ? 'opacity-30 cursor-not-allowed text-slate-400' : 'text-slate-600 dark:text-slate-300 hover:text-blue-500 hover:bg-slate-100 dark:hover:bg-white/5'}`}
                   title="เดือนถัดไป"
                 >
@@ -320,38 +405,40 @@ const FULL_DAY_NAMES_TH = ['วันอาทิตย์', 'วันจัน
                 </button>
               </div>
 
-              {/* Action Buttons: 2 columns on mobile */}
-              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2">
+              {/* Action Buttons */}
+              <div className={isLoggedIn ? "grid grid-cols-2 sm:flex sm:items-center gap-2" : "flex items-center gap-2"}>
                 {/* Export Button */}
                 <button
                   onClick={() => handleExportCSV(activeTransactions, exportFilePrefix)}
-                  className="flex items-center justify-center space-x-1.5 bg-white hover:bg-slate-50 border border-slate-200 dark:border-white/10 dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-white px-3 py-2.5 rounded-2xl font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all duration-200 active:scale-95 shadow-sm"
+                  className="flex flex-1 sm:flex-none items-center justify-center space-x-1.5 bg-white hover:bg-slate-50 border border-slate-200 dark:border-white/10 dark:bg-white/10 dark:hover:bg-white/20 text-slate-700 dark:text-white px-3 py-2.5 rounded-2xl font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all duration-200 active:scale-95 shadow-sm"
                   title="ดาวน์โหลดไฟล์ CSV"
                 >
                   <Download size={14} className="text-blue-400 shrink-0" />
                   <span className="whitespace-nowrap">ส่งออก CSV</span>
                 </button>
 
-                {/* Send Monthly Summary to LINE Button */}
-                <button
-                  onClick={async () => {
-                    try {
-                      const res = await sendMonthlySummaryNotification(selectedYear, selectedMonthDetail, transactions, fmt);
-                      if (res.line) {
-                        alert(`ส่งสรุปรายงานประจำเดือน ${FULL_MONTHS_TH[selectedMonthDetail - 1]} ${selectedYear} เข้า LINE เรียบร้อยแล้ว!`);
-                      } else {
-                        alert('กรุณาตั้งค่า LINE Webhook ในเมนู "แจ้งเตือน LINE" ก่อนส่งรายงาน');
+                {/* Send Monthly Summary to LINE Button (เฉพาะเจ้าหน้าที่ที่เข้าสู่ระบบ) */}
+                {isLoggedIn && (
+                  <button
+                    onClick={async () => {
+                      try {
+                        const res = await sendMonthlySummaryNotification(selectedYear, selectedMonthDetail, transactions, fmt);
+                        if (res.line) {
+                          alert(`ส่งสรุปรายงานประจำเดือน ${FULL_MONTHS_TH[selectedMonthDetail - 1]} ${selectedYear} เข้า LINE เรียบร้อยแล้ว!`);
+                        } else {
+                          alert('กรุณาตั้งค่า LINE Webhook ในเมนู "แจ้งเตือน LINE" ก่อนส่งรายงาน');
+                        }
+                      } catch (e) {
+                        alert('เกิดข้อผิดพลาด: ' + e.message);
                       }
-                    } catch (e) {
-                      alert('เกิดข้อผิดพลาด: ' + e.message);
-                    }
-                  }}
-                  className="flex items-center justify-center space-x-1.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white px-3 py-2.5 rounded-2xl font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all duration-200 active:scale-95 shadow-md shadow-emerald-500/20"
-                  title="ส่งสรุปรายงานประจำเดือนเข้า LINE"
-                >
-                  <MessageSquare size={14} className="text-white shrink-0" />
-                  <span className="whitespace-nowrap">ส่งสรุปเข้า LINE</span>
-                </button>
+                    }}
+                    className="flex items-center justify-center space-x-1.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white px-3 py-2.5 rounded-2xl font-black text-[11px] sm:text-xs uppercase tracking-wider transition-all duration-200 active:scale-95 shadow-md shadow-emerald-500/20"
+                    title="ส่งสรุปรายงานประจำเดือนเข้า LINE"
+                  >
+                    <MessageSquare size={14} className="text-white shrink-0" />
+                    <span className="whitespace-nowrap">ส่งสรุปเข้า LINE</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -393,8 +480,11 @@ const FULL_DAY_NAMES_TH = ['วันอาทิตย์', 'วันจัน
                 >
                   <div className="flex items-center gap-1 font-black text-xs sm:text-sm whitespace-nowrap">
                     <span>สัปดาห์ที่ {w.weekNum}</span>
-                    {hasTx && (
-                      <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white' : (w.balance >= 0 ? 'bg-emerald-500' : 'bg-rose-500')}`}></span>
+                    {w.bankStatus === 'DEPOSITED' && (
+                      <CheckCircle2 size={12} className={isActive ? 'text-emerald-200' : 'text-emerald-500'} title="เข้าธนาคารแล้ว" />
+                    )}
+                    {hasTx && w.bankStatus !== 'DEPOSITED' && (
+                      <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white' : (w.balance >= 0 ? 'bg-amber-500' : 'bg-rose-500')}`}></span>
                     )}
                   </div>
                   <div className="flex items-center gap-1">
@@ -497,12 +587,10 @@ const FULL_DAY_NAMES_TH = ['วันอาทิตย์', 'วันจัน
             </div>
 
             <div className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 ${weeksData.length === 4 ? 'lg:grid-cols-4' : weeksData.length === 5 ? 'lg:grid-cols-5' : 'lg:grid-cols-3 xl:grid-cols-6'} gap-2.5 sm:gap-3`}>
-              {weeksData.map((w) => {
-                const hasTx = w.count > 0;
-                return (
-                  <div
-                    key={w.weekNum}
-                    onClick={() => setSelectedWeek(w.weekNum)}
+              {weeksData.map((w) => (
+                <div
+                  key={w.weekNum}
+                  onClick={() => setSelectedWeek(w.weekNum)}
                     className="glass-panel p-3.5 sm:p-4 rounded-2xl cursor-pointer hover:border-blue-400/60 dark:hover:border-blue-500/50 hover:scale-[1.01] transition-all duration-200 group relative overflow-hidden flex flex-col justify-between"
                   >
                     <div>
@@ -528,7 +616,13 @@ const FULL_DAY_NAMES_TH = ['วันอาทิตย์', 'วันจัน
                         <div className="w-full h-px bg-slate-200/50 dark:bg-white/5 my-0.5"></div>
                         <div className="flex justify-between items-center text-[11px]">
                           <span className="text-slate-500 dark:text-[#94A3B8] font-bold">คงเหลือ</span>
-                          <span className={`font-black ${w.balance >= 0 ? 'text-slate-800 dark:text-white' : 'text-rose-500'}`}>
+                          <span className={`font-black ${
+                            w.bankStatus === 'DEPOSITED'
+                              ? 'text-purple-600 dark:text-purple-400'
+                              : w.balance >= 0
+                                ? 'text-slate-800 dark:text-white'
+                                : 'text-rose-500'
+                          }`}>
                             ฿{fmt(w.balance)}
                           </span>
                         </div>
@@ -541,9 +635,59 @@ const FULL_DAY_NAMES_TH = ['วันอาทิตย์', 'วันจัน
                         ดูรายการ <ArrowRight size={12} />
                       </span>
                     </div>
+
+                    {/* Bank deposit status & button (เฉพาะคนที่เข้าสู่ระบบเท่านั้น) */}
+                    {isLoggedIn && w.bankStatus !== 'NONE' && (
+                      w.bankStatus === 'DEPOSITED' ? (
+                        <div className="mt-2 flex items-center gap-1.5">
+                          <div className="flex-1 flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-600 dark:text-purple-400 text-[10px] font-black whitespace-nowrap">
+                            <CheckCircle2 size={12} className="shrink-0" />
+                            <span>เข้าธนาคารแล้ว</span>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={updatingWeekKey === `week-${selectedYear}-${selectedMonthDetail}-${w.weekNum}`}
+                            onClick={(e) => handleToggleWeekBank(w, false, e)}
+                            title="ยกเลิกสถานะเข้าธนาคาร"
+                            className="p-1.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-rose-500 hover:border-rose-400/50 disabled:opacity-50 transition-all shrink-0 cursor-pointer"
+                          >
+                            <RotateCcw size={12} />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="mt-2 space-y-1">
+                          {w.bankStatus === 'PARTIAL' && (
+                            <div className="text-[10px] font-bold text-amber-600 dark:text-amber-400 text-center">
+                              เข้าแล้ว {w.depositedCount}/{w.cashCount} รายการ
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            disabled={isNegativeDepositBlocked(w.balance) || updatingWeekKey === `week-${selectedYear}-${selectedMonthDetail}-${w.weekNum}`}
+                            onClick={(e) => handleToggleWeekBank(w, true, e)}
+                            title={isNegativeDepositBlocked(w.balance) ? 'ยอดสุทธิติดลบ ไม่สามารถนำเข้าธนาคารได้' : undefined}
+                            className={`w-full flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl text-[10px] font-black transition-all whitespace-nowrap ${
+                              isNegativeDepositBlocked(w.balance)
+                                ? 'bg-slate-200/70 dark:bg-white/5 border border-slate-300/60 dark:border-white/10 text-slate-400 dark:text-slate-500 cursor-not-allowed'
+                                : 'bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 disabled:opacity-60 text-white shadow-sm shadow-emerald-500/20 active:scale-[0.98] cursor-pointer'
+                            }`}
+                          >
+                            <Building2 size={12} className="shrink-0" />
+                            <span>
+                              {isNegativeDepositBlocked(w.balance)
+                                ? 'ยอดติดลบ นำเข้าไม่ได้'
+                                : updatingWeekKey === `week-${selectedYear}-${selectedMonthDetail}-${w.weekNum}`
+                                  ? 'กำลังบันทึก...'
+                                  : w.bankStatus === 'PARTIAL'
+                                    ? 'นำเข้าธนาคาร (ที่เหลือ)'
+                                    : 'นำเข้าธนาคารแล้ว'}
+                            </span>
+                          </button>
+                        </div>
+                      )
+                    )}
                   </div>
-                );
-              })}
+              ))}
             </div>
           </div>
         )}
@@ -571,13 +715,62 @@ const FULL_DAY_NAMES_TH = ['วันอาทิตย์', 'วันจัน
                       รายการธุรกรรม: {activeLabel}
                     </h3>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs text-slate-500 dark:text-[#94A3B8] font-bold">
                       {activeDateRangeSubtitle}
                     </span>
                     <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400 font-black border border-blue-200/50 dark:border-blue-500/20">
                       {displayedTransactions.length} รายการ
                     </span>
+                    {isLoggedIn && selectedWeek !== 'all' && (() => {
+                      const activeWeekObj = weeksData.find(w => w.weekNum === Number(selectedWeek));
+                      if (!activeWeekObj || activeWeekObj.bankStatus === 'NONE') return null;
+                      const isBusy = updatingWeekKey === `week-${selectedYear}-${selectedMonthDetail}-${activeWeekObj.weekNum}`;
+                      if (activeWeekObj.bankStatus === 'DEPOSITED') {
+                        return (
+                          <div className="flex items-center gap-1.5">
+                            <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-purple-500/15 border border-purple-500/30 text-purple-600 dark:text-purple-400 font-black whitespace-nowrap">
+                              <CheckCircle2 size={13} />
+                              เข้าธนาคารแล้ว
+                            </span>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={(e) => handleToggleWeekBank(activeWeekObj, false, e)}
+                              className="inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:text-rose-500 hover:border-rose-400/50 disabled:opacity-50 font-black transition-all cursor-pointer whitespace-nowrap"
+                            >
+                              <RotateCcw size={12} />
+                              ยกเลิก
+                            </button>
+                          </div>
+                        );
+                      }
+                      const isBlocked = isNegativeDepositBlocked(activeWeekObj.balance);
+                      return (
+                        <button
+                          type="button"
+                          disabled={isBlocked || isBusy}
+                          onClick={(e) => handleToggleWeekBank(activeWeekObj, true, e)}
+                          title={isBlocked ? 'ยอดสุทธิติดลบ ไม่สามารถนำเข้าธนาคารได้' : undefined}
+                          className={`inline-flex items-center gap-1.5 text-xs px-3 py-1 rounded-full font-black transition-all whitespace-nowrap ${
+                            isBlocked
+                              ? 'bg-slate-200/70 dark:bg-white/5 border border-slate-300/60 dark:border-white/10 text-slate-400 dark:text-slate-500 cursor-not-allowed'
+                              : 'bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 disabled:opacity-60 text-white shadow-sm shadow-emerald-500/20 active:scale-95 cursor-pointer'
+                          }`}
+                        >
+                          <Building2 size={13} />
+                          <span>
+                            {isBlocked
+                              ? 'ยอดติดลบ นำเข้าไม่ได้'
+                              : isBusy
+                                ? 'กำลังบันทึก...'
+                                : activeWeekObj.bankStatus === 'PARTIAL'
+                                  ? `นำเข้าธนาคารแล้ว (${activeWeekObj.pendingCount} ที่เหลือ)`
+                                  : 'นำเข้าธนาคารแล้ว'}
+                          </span>
+                        </button>
+                      );
+                    })()}
                   </div>
                 </div>
 
@@ -653,9 +846,17 @@ const FULL_DAY_NAMES_TH = ['วันอาทิตย์', 'วันจัน
                                 🎁 ถวายสิ่งของ/จ่ายให้
                               </span>
                             ) : (
-                              <span className={`text-sm font-black tracking-[0.25em] uppercase ${isIncome ? 'text-emerald-500 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}`}>
-                                {isIncome ? 'รายรับ' : 'รายจ่าย'}
-                              </span>
+                              <div className="flex items-center gap-2">
+                                <span className={`text-sm font-black tracking-[0.25em] uppercase ${isIncome ? 'text-emerald-500 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}`}>
+                                  {isIncome ? 'รายรับ' : 'รายจ่าย'}
+                                </span>
+                                {isBankDeposited(t) && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-black text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                                    <CheckCircle2 size={10} />
+                                    เข้าธนาคาร
+                                  </span>
+                                )}
+                              </div>
                             )}
                           </div>
                           <span className="text-sm text-slate-500 dark:text-white font-bold tracking-wide">
@@ -769,6 +970,9 @@ const FULL_DAY_NAMES_TH = ['วันอาทิตย์', 'วันจัน
           </div>
         </div>
       </div>
+
+      {/* All-Time Cumulative Balance Card */}
+      <AllTimeBalanceCard transactions={transactions} fmt={fmt} yearFormat="CE" />
 
       {/* Yearly Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6 mb-8">
@@ -980,7 +1184,7 @@ const FULL_DAY_NAMES_TH = ['วันอาทิตย์', 'วันจัน
           return (
             <div
               key={index}
-              onClick={() => { setSelectedMonthDetail(index + 1); setSelectedWeek('all'); }}
+              onClick={() => setSelectedMonthDetail(index + 1)}
               className={`glass-panel p-5 rounded-[24px] relative overflow-hidden transition-all duration-300 group
                 cursor-pointer hover:border-blue-400/50 dark:hover:border-blue-500/50
                 ${!hasData ? 'opacity-70 grayscale-[50%] hover:opacity-100 hover:grayscale-0' : ''} 
@@ -1014,10 +1218,67 @@ const FULL_DAY_NAMES_TH = ['วันอาทิตย์', 'วันจัน
 
                 <div className="flex justify-between items-end px-1">
                   <span className="text-slate-400 dark:text-[#64748B] text-[10px] font-bold uppercase tracking-widest">ยอดสุทธิ</span>
-                  <span className={`font-black tracking-tight ${month.balance >= 0 ? 'text-slate-800 dark:text-white group-hover:text-blue-500 transition-colors' : 'text-rose-500'}`}>
+                  <span className={`font-black tracking-tight ${
+                    month.bankStatus === 'DEPOSITED'
+                      ? 'text-purple-600 dark:text-purple-400'
+                      : month.balance >= 0
+                        ? 'text-slate-800 dark:text-white transition-colors'
+                        : 'text-rose-500'
+                  }`}>
                     ฿{fmt(month.balance)}
                   </span>
                 </div>
+
+                {/* Bank deposit button on monthly card (เฉพาะคนที่เข้าสู่ระบบเท่านั้น) */}
+                {isLoggedIn && month.bankStatus !== 'NONE' && (
+                  month.bankStatus === 'DEPOSITED' ? (
+                    <div className="flex items-center gap-1.5 pt-1">
+                      <div className="flex-1 flex items-center justify-center gap-1 py-1.5 px-2 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-600 dark:text-purple-400 text-[10px] font-black whitespace-nowrap">
+                        <CheckCircle2 size={12} className="shrink-0" />
+                        <span>เข้าธนาคารแล้ว</span>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={updatingWeekKey === `month-${selectedYear}-${month.monthNum}`}
+                        onClick={(e) => handleToggleMonthBank(month, false, e)}
+                        title="ยกเลิกสถานะเข้าธนาคาร"
+                        className="p-1.5 rounded-xl bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-slate-500 dark:text-slate-400 hover:text-rose-500 hover:border-rose-400/50 disabled:opacity-50 transition-all shrink-0 cursor-pointer"
+                      >
+                        <RotateCcw size={12} />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-1 pt-1">
+                      {month.bankStatus === 'PARTIAL' && (
+                        <div className="text-[10px] font-bold text-amber-600 dark:text-amber-400 text-center">
+                          เข้าแล้ว {month.depositedCount}/{month.cashCount} รายการ
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        disabled={isNegativeDepositBlocked(month.balance) || updatingWeekKey === `month-${selectedYear}-${month.monthNum}`}
+                        onClick={(e) => handleToggleMonthBank(month, true, e)}
+                        title={isNegativeDepositBlocked(month.balance) ? 'ยอดสุทธิติดลบ ไม่สามารถนำเข้าธนาคารได้' : undefined}
+                        className={`w-full flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-xl text-[10px] font-black transition-all whitespace-nowrap ${
+                          isNegativeDepositBlocked(month.balance)
+                            ? 'bg-slate-200/70 dark:bg-white/5 border border-slate-300/60 dark:border-white/10 text-slate-400 dark:text-slate-500 cursor-not-allowed'
+                            : 'bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 disabled:opacity-60 text-white shadow-sm shadow-emerald-500/20 active:scale-[0.98] cursor-pointer'
+                        }`}
+                      >
+                        <Building2 size={12} className="shrink-0" />
+                        <span>
+                          {isNegativeDepositBlocked(month.balance)
+                            ? 'ยอดติดลบ นำเข้าไม่ได้'
+                            : updatingWeekKey === `month-${selectedYear}-${month.monthNum}`
+                              ? 'กำลังบันทึก...'
+                              : month.bankStatus === 'PARTIAL'
+                                ? 'นำเข้าธนาคาร (ที่เหลือ)'
+                                : 'นำเข้าธนาคารแล้ว'}
+                        </span>
+                      </button>
+                    </div>
+                  )
+                )}
               </div>
 
               <div className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-blue-500 to-purple-600 transform scale-x-0 group-hover:scale-x-100 origin-left transition-transform duration-500"></div>

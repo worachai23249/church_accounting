@@ -1,38 +1,64 @@
-import { useState } from 'react';
-import { TrendingUp, TrendingDown, Wallet, Receipt, Image as ImageIcon, Activity, X, Gift } from 'lucide-react';
+import { TrendingUp, TrendingDown, Wallet, Receipt, Image as ImageIcon, Activity, X, PieChart as PieChartIcon } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { isCashTransaction, isInKindTransaction, cleanTransactionNote } from '../services/notificationService';
+import AllTimeBalanceCard from '../components/AllTimeBalanceCard';
 
-export default function Overview({ transactions, categories = [], formatThaiDate, fmt, handleViewImage, setActiveMenu, isLoggedIn }) {
-  const [selectedExpenseCategory, setSelectedExpenseCategory] = useState(null);
-  const [selectedIncomeCategory, setSelectedIncomeCategory] = useState(null);
+export default function Overview({
+  transactions,
+  categories = [],
+  formatThaiDate,
+  fmt,
+  handleViewImage,
+  setActiveMenu,
+  isLoggedIn,
+  selectedExpenseCategory,
+  setSelectedExpenseCategory,
+  selectedIncomeCategory,
+  setSelectedIncomeCategory,
+}) {
   const MONTHS_TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 
-  const currentMonthNum = new Date().getMonth() + 1;
-  const currentYearNum = new Date().getFullYear();
+  const round2 = (n) => {
+    const r = Math.round((Number(n) || 0) * 100) / 100;
+    return Object.is(r, -0) ? 0 : r;
+  };
+
+  const currentDate = new Date();
+  const currentMonthNum = currentDate.getMonth() + 1;
+  const currentYearNum = currentDate.getFullYear();
 
   const currentMonthTransactions = transactions.filter(t => {
     const [y, m] = t.transaction_date.split('-');
     return parseInt(m) === currentMonthNum && parseInt(y) === currentYearNum;
   });
 
-  const totalIncome = currentMonthTransactions.filter(t => t.type === 'INCOME' && isCashTransaction(t)).reduce((sum, t) => sum + parseFloat(t.amount), 0);
-  const totalExpense = currentMonthTransactions.filter(t => t.type === 'EXPENSE').reduce((sum, t) => sum + parseFloat(t.amount), 0);
-  const totalInKind = currentMonthTransactions.filter(t => isInKindTransaction(t)).reduce((sum, t) => sum + parseFloat(t.amount), 0);
-  const inKindCount = currentMonthTransactions.filter(t => isInKindTransaction(t)).length;
-  const balance = totalIncome - totalExpense;
+  const totalIncome = round2(currentMonthTransactions.filter(t => t.type === 'INCOME' && isCashTransaction(t)).reduce((sum, t) => sum + parseFloat(t.amount || 0), 0));
+  const totalExpense = round2(currentMonthTransactions.filter(t => t.type === 'EXPENSE').reduce((sum, t) => sum + parseFloat(t.amount || 0), 0));
+  const balance = round2(totalIncome - totalExpense);
   const transactionCount = currentMonthTransactions.length;
 
+  // คำนวณย้อนหลัง 12 เดือนล่าสุดจริง (ข้ามปีอัตโนมัติ)
   const monthlyData = (() => {
     const md = {};
-    MONTHS_TH.forEach(m => md[m] = { name: m, income: 0, expense: 0 });
-    transactions.filter(t => t.transaction_date.startsWith(currentYearNum.toString())).forEach(t => {
-      const [, month] = t.transaction_date.split('-');
-      const monthName = MONTHS_TH[parseInt(month) - 1];
-      if (t.type === 'INCOME' && isCashTransaction(t)) md[monthName].income += parseFloat(t.amount);
-      if (t.type === 'EXPENSE') md[monthName].expense += parseFloat(t.amount);
+    const order = [];
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(currentYearNum, currentMonthNum - 1 - i, 1);
+      const y = d.getFullYear();
+      const m = d.getMonth() + 1;
+      const key = `${y}-${String(m).padStart(2, '0')}`;
+      const shortYearBE = String((y + 543) % 100).padStart(2, '0');
+      const label = `${MONTHS_TH[m - 1]} ${shortYearBE}`;
+      md[key] = { name: label, shortName: MONTHS_TH[m - 1], income: 0, expense: 0 };
+      order.push(key);
+    }
+    transactions.forEach(t => {
+      const ym = String(t.transaction_date || '').slice(0, 7);
+      if (!md[ym]) return;
+      const amt = parseFloat(t.amount) || 0;
+      if (t.type === 'INCOME' && isCashTransaction(t)) md[ym].income = round2(md[ym].income + amt);
+      if (t.type === 'EXPENSE') md[ym].expense = round2(md[ym].expense + amt);
     });
-    return Object.values(md).slice(0, 12);
+    return order.map(k => md[k]);
   })();
 
   const categoryData = (() => {
@@ -83,6 +109,9 @@ export default function Overview({ transactions, categories = [], formatThaiDate
           </div>
         </div>
       </div>
+
+      {/* All-Time Cumulative Balance Card */}
+      <AllTimeBalanceCard transactions={transactions} fmt={fmt} yearFormat="BE" />
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
@@ -245,8 +274,10 @@ export default function Overview({ transactions, categories = [], formatThaiDate
                     </PieChart>
                   </ResponsiveContainer>
                 ) : (
-                  <div className="flex flex-col items-center justify-center text-slate-400 space-y-3">
-                    <div className="w-12 h-12 rounded-full border-2 border-slate-300 dark:border-[#334155] border-t-blue-500 animate-spin"></div>
+                  <div className="flex flex-col items-center justify-center text-slate-400 space-y-2.5">
+                    <div className="w-12 h-12 rounded-full border-2 border-dashed border-slate-300 dark:border-[#334155] flex items-center justify-center">
+                      <PieChartIcon size={20} className="text-slate-400 dark:text-slate-500" />
+                    </div>
                     <span className="text-xs font-bold uppercase tracking-widest">No Data</span>
                   </div>
                 )}
@@ -298,8 +329,10 @@ export default function Overview({ transactions, categories = [], formatThaiDate
                     </PieChart>
                   </ResponsiveContainer>
                 ) : (
-                  <div className="flex flex-col items-center justify-center text-slate-400 space-y-3">
-                    <div className="w-12 h-12 rounded-full border-2 border-slate-300 dark:border-[#334155] border-t-purple-500 animate-spin"></div>
+                  <div className="flex flex-col items-center justify-center text-slate-400 space-y-2.5">
+                    <div className="w-12 h-12 rounded-full border-2 border-dashed border-slate-300 dark:border-[#334155] flex items-center justify-center">
+                      <PieChartIcon size={20} className="text-slate-400 dark:text-slate-500" />
+                    </div>
                     <span className="text-xs font-bold uppercase tracking-widest">No Data</span>
                   </div>
                 )}
@@ -351,12 +384,15 @@ export default function Overview({ transactions, categories = [], formatThaiDate
                       <span className="text-sm font-black text-slate-800 dark:text-white">{formatThaiDate(t.transaction_date)}</span>
                       <span className="font-black text-rose-500 text-lg tracking-tight">-฿{fmt(t.amount)}</span>
                     </div>
-                    {t.note && (
-                      <div className="flex gap-2">
-                        <span className="text-[10px] uppercase font-black tracking-widest text-slate-400 dark:text-slate-500 shrink-0 mt-0.5">NOTE:</span>
-                        <p className="text-xs font-medium text-slate-600 dark:text-white/70">{t.note}</p>
-                      </div>
-                    )}
+                    {(() => {
+                      const cleanNote = cleanTransactionNote(t.note);
+                      return cleanNote ? (
+                        <div className="flex gap-2">
+                          <span className="text-[10px] uppercase font-black tracking-widest text-slate-400 dark:text-slate-500 shrink-0 mt-0.5">NOTE:</span>
+                          <p className="text-xs font-medium text-slate-600 dark:text-white/70">{cleanNote}</p>
+                        </div>
+                      ) : null;
+                    })()}
                   </div>
                 ))}
                 {currentMonthTransactions.filter(t => t.type === 'EXPENSE' && (t.description === selectedExpenseCategory || (!t.description && selectedExpenseCategory === 'อื่นๆ'))).length === 0 && (

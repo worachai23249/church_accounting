@@ -5,10 +5,9 @@ import { Mail, Lock, Eye, EyeOff, ArrowRight, ShieldCheck, X } from 'lucide-reac
 export default function Login({ onLogin, onBack }) {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState(() => localStorage.getItem('savedEmail') || '');
-  const [password, setPassword] = useState(() => localStorage.getItem('savedPassword') || '');
-  const [rememberMe, setRememberMe] = useState(() => localStorage.getItem('savedEmail') ? true : false);
+  const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(() => Boolean(localStorage.getItem('savedEmail')));
   const [isLoading, setIsLoading] = useState(false);
-  const [focused, setFocused] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -16,12 +15,11 @@ export default function Login({ onLogin, onBack }) {
     try {
       const data = await login(email, password);
       if (data.status === 'success') {
+        localStorage.removeItem('savedPassword');
         if (rememberMe) {
           localStorage.setItem('savedEmail', email);
-          localStorage.setItem('savedPassword', password);
         } else {
           localStorage.removeItem('savedEmail');
-          localStorage.removeItem('savedPassword');
         }
         onLogin();
       } else {
@@ -135,7 +133,7 @@ export default function Login({ onLogin, onBack }) {
 
               {/* Email */}
               <div className="space-y-2 animate-fade-in-up" style={{ animationDelay: '0.2s' }}>
-                <label className="text-[10px] font-black text-slate-500 dark:text-[#94A3B8] ml-2 uppercase tracking-[0.2em]">อีเมลผู้ใช้งาน</label>
+                <label className="text-[10px] font-black text-slate-700 dark:text-[#94A3B8] ml-2 uppercase tracking-[0.2em]">อีเมลผู้ใช้งาน</label>
                 <div className="relative group">
                   <div className="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none">
                     <Mail className="text-slate-400 dark:text-slate-500 group-focus-within:text-blue-600 dark:group-focus-within:text-blue-400 transition-colors" size={18} />
@@ -144,19 +142,10 @@ export default function Login({ onLogin, onBack }) {
                     type="email"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
-                    onFocus={() => setFocused('email')}
-                    onBlur={() => setFocused('')}
                     placeholder="กรอกอีเมลของคุณ..."
                     required
                     autoComplete="email"
-                    style={{
-                      WebkitBoxShadow: focused === 'email'
-                        ? '0 0 0 1000px #05091a inset'
-                        : '0 0 0 1000px #05091a inset',
-                      WebkitTextFillColor: '#e2e8f0',
-                      caretColor: '#e2e8f0',
-                    }}
-                    className="w-full pl-14 pr-6 py-4 xl:py-5 bg-white/80 dark:bg-[#060A13]/80 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 rounded-[18px] text-slate-800 dark:text-white outline-none focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500 dark:focus:border-blue-400 transition-all font-bold tracking-wide shadow-inner text-sm"
+                    className="login-input w-full pl-14 pr-6 py-4 xl:py-5 bg-white/90 dark:bg-[#060A13]/80 backdrop-blur-xl border border-slate-300/80 dark:border-white/10 rounded-[18px] text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 dark:focus:border-blue-400 transition-all font-bold tracking-wide shadow-inner text-sm"
                   />
                   <div className="absolute top-1/2 -translate-y-1/2 right-4 w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600 transition-colors group-focus-within:bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)] opacity-0 group-focus-within:opacity-100" />
                 </div>
@@ -164,7 +153,7 @@ export default function Login({ onLogin, onBack }) {
 
               {/* Password */}
               <div className="space-y-2 animate-fade-in-up" style={{ animationDelay: '0.3s' }}>
-                <label className="text-[10px] font-black text-slate-500 dark:text-[#94A3B8] ml-2 uppercase tracking-[0.2em]">รหัสผ่าน</label>
+                <label className="text-[10px] font-black text-slate-700 dark:text-[#94A3B8] ml-2 uppercase tracking-[0.2em]">รหัสผ่าน</label>
                 <div className="relative group">
                   <div className="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none">
                     <Lock className="text-slate-400 dark:text-slate-500 group-focus-within:text-blue-600 dark:group-focus-within:text-blue-400 transition-colors" size={18} />
@@ -173,17 +162,10 @@ export default function Login({ onLogin, onBack }) {
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={e => setPassword(e.target.value)}
-                    onFocus={() => setFocused('password')}
-                    onBlur={() => setFocused('')}
                     placeholder="••••••••"
                     required
                     autoComplete="current-password"
-                    style={{
-                      WebkitBoxShadow: '0 0 0 1000px #05091a inset',
-                      WebkitTextFillColor: '#e2e8f0',
-                      caretColor: '#e2e8f0',
-                    }}
-                    className="w-full pl-14 pr-16 py-4 xl:py-5 bg-white/80 dark:bg-[#060A13]/80 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 rounded-[18px] text-slate-800 dark:text-white outline-none focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500 dark:focus:border-blue-400 transition-all font-black tracking-widest shadow-inner text-sm"
+                    className="login-input w-full pl-14 pr-16 py-4 xl:py-5 bg-white/90 dark:bg-[#060A13]/80 backdrop-blur-xl border border-slate-300/80 dark:border-white/10 rounded-[18px] text-slate-800 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 dark:focus:border-blue-400 transition-all font-black tracking-widest shadow-inner text-sm"
                   />
                   <button
                     type="button"
@@ -210,7 +192,7 @@ export default function Login({ onLogin, onBack }) {
                       <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                     </svg>
                   </div>
-                  <span className="text-[10px] font-black text-slate-500 dark:text-[#94A3B8] tracking-[0.1em] uppercase transition-colors group-hover:text-blue-600 dark:group-hover:text-blue-400">จดจำการเข้าสู่ระบบ</span>
+                  <span className="text-[10px] font-black text-slate-600 dark:text-[#94A3B8] tracking-[0.1em] uppercase transition-colors group-hover:text-blue-600 dark:group-hover:text-blue-400">จดจำอีเมลผู้ใช้งาน</span>
                 </label>
               </div>
 
